@@ -1,0 +1,1 @@
+"""PAIR AFFAIR handlers package."""

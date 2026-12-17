@@ -1,0 +1,9 @@
+.env
+.env.aws
+.env.local
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+dist/
+.DS_Store
