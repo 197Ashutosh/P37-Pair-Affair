@@ -1,4 +1,4 @@
-"""3-Head fusion weights, Gaussian social-battery scoring, and Round-2 Keep-Signal bandit updater."""
+"""3-Head fusion weights, Gaussian social-battery scoring, and Contextual LinUCB Bandit."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import numpy as np
 
 ENERGY_SIGMA = 1.5
 
-# Intent-adaptive fusion weights (alpha=vibe, beta=skill complementarity, gamma=energy).
+# Prior weights (alpha=vibe, beta=skill complementarity, gamma=energy) by intent_mode.
 INTENT_WEIGHT_TABLE: dict[str, tuple[float, float, float]] = {
     "hackathon teammate": (0.25, 0.55, 0.20),
     "co-founder": (0.25, 0.55, 0.20),
@@ -19,15 +19,20 @@ INTENT_WEIGHT_TABLE: dict[str, tuple[float, float, float]] = {
 DEFAULT_WEIGHTS: tuple[float, float, float] = (0.40, 0.38, 0.22)
 
 
-def get_intent_weights(intent_mode: str | None) -> tuple[float, float, float]:
-    """Return (alpha, beta, gamma) adapted to the player's intent_mode."""
+def _canonical_intent(intent_mode: str | None) -> str:
     key = (intent_mode or "").strip().lower()
     if key in INTENT_WEIGHT_TABLE:
-        return INTENT_WEIGHT_TABLE[key]
-    for pattern, weights in INTENT_WEIGHT_TABLE.items():
+        return key
+    for pattern in INTENT_WEIGHT_TABLE:
         if pattern in key:
-            return weights
-    return DEFAULT_WEIGHTS
+            return pattern
+    return "default"
+
+
+def get_intent_weights(intent_mode: str | None) -> tuple[float, float, float]:
+    """Return prior (alpha, beta, gamma) adapted to the player's intent_mode."""
+    canon = _canonical_intent(intent_mode)
+    return INTENT_WEIGHT_TABLE.get(canon, DEFAULT_WEIGHTS)
 
 
 def compute_energy_score(e1: float | int, e2: float | int, sigma: float = ENERGY_SIGMA) -> float:
@@ -51,6 +56,68 @@ def compute_energy_matrix(players: list[dict[str, Any]], sigma: float = ENERGY_S
     return matrix
 
 
+class ContextualLinUCBBandit:
+    """Contextual LinUCB Ridge Bandit over 3-head features [S_vibe, S_comp, S_energy] per intent.
+
+    Maintains A_m = lambda*I_3 + sum(x x^T) and b_m = lambda*theta_prior + sum(r * x),
+    yielding posterior theta_hat = A_m^{-1} b_m and UCB score theta_hat^T x + alpha_ucb * sqrt(x^T A^{-1} x).
+    """
+
+    def __init__(self, reg_lambda: float = 2.0, ucb_alpha: float = 0.08) -> None:
+        self.reg_lambda = reg_lambda
+        self.ucb_alpha = ucb_alpha
+        self.A: dict[str, np.ndarray] = {}
+        self.b: dict[str, np.ndarray] = {}
+        self.updates: int = 0
+
+    def _ensure_arm(self, intent_key: str) -> None:
+        if intent_key not in self.A:
+            prior = np.asarray(get_intent_weights(intent_key), dtype=np.float64)
+            self.A[intent_key] = self.reg_lambda * np.eye(3, dtype=np.float64)
+            self.b[intent_key] = self.reg_lambda * prior
+
+    def update(self, intent_mode: str | None, feature_vec: np.ndarray, reward: float) -> None:
+        """Observe feedback (mutual Keep=1.0, one-sided=0.35, rejected=0.0) for edge feature x."""
+        canon = _canonical_intent(intent_mode)
+        self._ensure_arm(canon)
+        x = np.asarray(feature_vec, dtype=np.float64).reshape(3)
+        self.A[canon] += np.outer(x, x)
+        self.b[canon] += float(reward) * x
+        self.updates += 1
+
+    def theta(self, intent_mode: str | None) -> np.ndarray:
+        """Return normalized posterior weight vector [alpha, beta, gamma] for an intent mode."""
+        canon = _canonical_intent(intent_mode)
+        self._ensure_arm(canon)
+        raw_theta = np.linalg.solve(self.A[canon], self.b[canon])
+        clipped = np.clip(raw_theta, 0.05, None)
+        return clipped / float(np.sum(clipped))
+
+    def score_pair(self, intent_a: str | None, intent_b: str | None, feature_vec: np.ndarray) -> float:
+        """Score pair (i, j) with symmetric LinUCB expectation + exploration bonus."""
+        x = np.asarray(feature_vec, dtype=np.float64).reshape(3)
+        scores: list[float] = []
+        for intent in (intent_a, intent_b):
+            canon = _canonical_intent(intent)
+            self._ensure_arm(canon)
+            a_inv = np.linalg.inv(self.A[canon])
+            theta_norm = self.theta(canon)
+            exploit = float(np.dot(theta_norm, x))
+            explore = self.ucb_alpha * float(math.sqrt(max(0.0, float(x @ a_inv @ x))))
+            scores.append(exploit + explore)
+        return float(np.clip(0.5 * sum(scores), 0.0, 1.0))
+
+    def telemetry(self) -> dict[str, Any]:
+        """Export learned weights per active intent mode for War-Room logs."""
+        return {
+            "updates": self.updates,
+            "learned_thetas": {
+                k: [round(float(val), 3) for val in self.theta(k)]
+                for k in sorted(self.A.keys())
+            },
+        }
+
+
 def fuse_edge_weights(
     players: list[dict[str, Any]],
     vibe_matrix: np.ndarray,
@@ -58,27 +125,20 @@ def fuse_edge_weights(
     energy_matrix: np.ndarray,
     round_feedback: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Compute final edge weight matrix W(i,j) and component matrices with optional Round 2 bandit update.
-
-    W(i,j) = alpha * S_vibe + beta * S_comp + gamma * S_energy (+ bandit reward delta).
-    """
+    """Compute final edge weight matrix W(i,j) using Contextual LinUCB over 3-head features."""
     n = len(players)
     weight_matrix = np.zeros((n, n), dtype=np.float32)
+    bandit = ContextualLinUCBBandit()
+
     if n < 2:
         return {
             "weight_matrix": weight_matrix,
             "vibe_matrix": vibe_matrix,
             "comp_matrix": comp_matrix,
             "energy_matrix": energy_matrix,
+            "bandit_telemetry": bandit.telemetry(),
         }
 
-    # Base per-player adaptive weights averaged symmetrically across each pair.
-    player_weights = [get_intent_weights(p.get("intent_mode")) for p in players]
-
-    # Track per-player bandit adjustments from Round 1 mutual Keep Signal feedback.
-    alpha_adj = np.zeros(n, dtype=np.float32)
-    beta_adj = np.zeros(n, dtype=np.float32)
-    gamma_adj = np.zeros(n, dtype=np.float32)
     id_to_idx = {str(p.get("player_id", "")): idx for idx, p in enumerate(players)}
 
     if round_feedback:
@@ -87,38 +147,29 @@ def fuse_edge_weights(
             j = id_to_idx.get(str(edge.get("player_b", "")))
             if i is None or j is None or i == j:
                 continue
-            mutual_keep = bool(edge.get("keep_a")) and bool(edge.get("keep_b"))
-            v_score = float(vibe_matrix[i, j])
-            c_score = float(comp_matrix[i, j])
-            e_score = float(energy_matrix[i, j])
-            reward = 0.08 if mutual_keep else -0.04
-
-            # Reinforce whichever head contributed most on successful handshakes.
-            dominant = max((v_score, "v"), (c_score, "c"), (e_score, "e"))[1]
-            for idx in (i, j):
-                if dominant == "v":
-                    alpha_adj[idx] += reward
-                elif dominant == "c":
-                    beta_adj[idx] += reward
-                else:
-                    gamma_adj[idx] += reward
+            keep_a = bool(edge.get("keep_a"))
+            keep_b = bool(edge.get("keep_b"))
+            if keep_a and keep_b:
+                reward = 1.0
+            elif keep_a or keep_b:
+                reward = 0.35
+            else:
+                reward = 0.0
+            feat = np.asarray(
+                [float(vibe_matrix[i, j]), float(comp_matrix[i, j]), float(energy_matrix[i, j])],
+                dtype=np.float64,
+            )
+            bandit.update(players[i].get("intent_mode"), feat, reward)
+            bandit.update(players[j].get("intent_mode"), feat, reward)
 
     for i in range(n):
+        intent_i = players[i].get("intent_mode")
         for j in range(i + 1, n):
-            a_i, b_i, g_i = player_weights[i]
-            a_j, b_j, g_j = player_weights[j]
-
-            a = max(0.05, 0.5 * (a_i + a_j) + 0.5 * float(alpha_adj[i] + alpha_adj[j]))
-            b = max(0.05, 0.5 * (b_i + b_j) + 0.5 * float(beta_adj[i] + beta_adj[j]))
-            g = max(0.05, 0.5 * (g_i + g_j) + 0.5 * float(gamma_adj[i] + gamma_adj[j]))
-            total = a + b + g
-            a, b, g = a / total, b / total, g / total
-
-            score = (
-                a * float(vibe_matrix[i, j])
-                + b * float(comp_matrix[i, j])
-                + g * float(energy_matrix[i, j])
+            feat = np.asarray(
+                [float(vibe_matrix[i, j]), float(comp_matrix[i, j]), float(energy_matrix[i, j])],
+                dtype=np.float64,
             )
+            score = bandit.score_pair(intent_i, players[j].get("intent_mode"), feat)
             weight_matrix[i, j] = score
             weight_matrix[j, i] = score
 
@@ -127,4 +178,5 @@ def fuse_edge_weights(
         "vibe_matrix": vibe_matrix,
         "comp_matrix": comp_matrix,
         "energy_matrix": energy_matrix,
+        "bandit_telemetry": bandit.telemetry(),
     }

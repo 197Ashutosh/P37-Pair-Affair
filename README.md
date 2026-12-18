@@ -2,28 +2,54 @@
 #### An Agentic AI-Powered Autonomous Matchmaking & Gamified Social Discovery Platform
 *"Where Unexpected Pairs Happen."*
 
-## Team Ownership & Branches
-- **`feat/frontend-ui` (Divyanshi):** `frontend/`
-- **`feat/aws-and-data` (Bhavika):** `infra/`, `backend/db/`, `backend/ws/`, `backend/handlers/demo_bots.py`, `cedar_policies/`
-- **`feat/ml-and-backend` (Ashu):** `ml_engine/`, `backend/main.py`, `README.md`
-
-See [`AGENTS.md`](./AGENTS.md) and [`CONTRACTS.md`](./CONTRACTS.md) before modifying code.
+Built for **WeMakeDevs × AWS Winter Hacks 2026**. PAIR AFFAIR eliminates cold-approach social awkwardness at winter college fests, mixers, and hackathons by wrapping a **3-Head AI Matchmaker + Graph Solver + AWS Strands Spy Narration** inside a live 20-minute multiplayer mystery thriller.
 
 ---
 
-## Architecture Highlights (Ashu AI/ML + Backend)
-1. **3-Head Matchmaker (`ml_engine/`):**
-   - **Vibe Head (`embeddings.py`):** Amazon Bedrock **Titan Text Embeddings V2** (`amazon.titan-embed-text-v2:0`, 1024-dim `float32`) stored & queried via **Amazon S3 Vectors** (`pair-affair-vectors` / `player-vibes`) in `ap-south-1` (with deterministic numpy fallback when `OFFLINE_FALLBACK=true`).
-   - **Complementarity Head (`complementarity_model.py`):** Compact PyTorch Bilinear/MLP (`comp_model.pt`, `<2 MB`) trained on 500 synthetic Indian college profiles scoring bidirectional skill synergy in `<15ms` on CPU.
-   - **Energy & Bandit Head (`bandit_updater.py`):** Gaussian social-battery similarity (`sigma=1.5`), intent-adaptive fusion `(alpha, beta, gamma)`, and Round 2 mutual Keep-Signal weight adaptation.
-2. **Graph Math & `<80ms` Auto-Heal (`ml_engine/graph_solver.py`):**
-   - **Outlier-to-Impostor:** Promotes lowest-compatibility outliers into Hidden Impostors (`K=1` for `N<=6`, `K=2` for `7<=N<=25`).
-   - **Blossom Maximum-Weight Matching:** `networkx.max_weight_matching` avoiding repeated Round 1 edges and forming 4-person squads in Round 2.
-   - **Greedy Set-Cover Clues:** Picks distinguishing traits so ~3 handshakes logically isolate Impostors.
-   - **Local Augmenting-Path Auto-Heal:** Rewires orphaned partners in `<80ms` when players drop without resetting active pairs.
-3. **Agentic Narration & FastAPI Glue (`ml_engine/strands_agents.py`, `backend/main.py`):**
-   - **AWS Strands Agents SDK** (`SpymasterAgent` + `SaboteurHandlerAgent`) backed by **Amazon Nova Pro** (`us.amazon.nova-pro-v1:0`) using explicit `BEDROCK_REGION=us-east-1` while keeping `AWS_REGION=ap-south-1` for DynamoDB & S3 Vectors, plus `<6s` fallback safety net.
-   - **FastAPI + Mangum** implementing all frozen REST routes in [`CONTRACTS.md`](./CONTRACTS.md).
+## System Architecture
+
+```mermaid
+flowchart LR
+    Phones["Mobile Players + Host War-Room (AWS Amplify React)"] -->|REST + WSS| APIGW["Amazon API Gateway (ap-south-1)"]
+    APIGW --> Lambda["AWS Lambda Python 3.12 (FastAPI + Mangum)"]
+
+    subgraph AI_DSA["Ashu AI/ML & Graph Engine (ml_engine/)"]
+        Titan["Bedrock Titan Embeddings V2 (1024-d)"] --> S3V["Amazon S3 Vectors (pair-affair-vectors)"]
+        Torch["PyTorch Bilinear/MLP (comp_model.pt)"] --> Bandit["Contextual LinUCB Bandit"]
+        S3V --> Bandit
+        Bandit --> Graph["Blossom Matching + Outlier-to-Impostor + Set-Cover + Augmenting-Path Auto-Heal"]
+        Strands["AWS Strands Agents (@tool Spymaster + Saboteur, Nova Pro us-east-1)"] --> Lambda
+    end
+
+    Lambda --> AI_DSA
+    Lambda --> DDB["5 Amazon DynamoDB Tables (ap-south-1)"]
+    Lambda --> Cedar["AWS Cedar Privacy Guard (PII Hard-Deny)"]
+    Lambda -->|Live Alerts| APIGW
+```
+
+---
+
+## Team Ownership & Branches
+- **`feat/frontend-ui` (Divyanshi):** `frontend/` — 10 cyber-noir mobile & host War-Room screens
+- **`feat/aws-and-data` (Bhavika):** `infra/`, `backend/db/`, `backend/ws/`, `backend/handlers/demo_bots.py`, `cedar_policies/`
+- **`feat/ml-and-backend` (Ashu):** `ml_engine/`, `backend/main.py`, `README.md`
+
+See [`AGENTS.md`](./AGENTS.md) and [`CONTRACTS.md`](./CONTRACTS.md) for frozen routes, WebSocket events, DynamoDB tables, and region rules.
+
+---
+
+## Core Algorithms & Complexity
+
+| Component | Algorithm / Model | Complexity & Target |
+|---|---|---|
+| **Vibe Head (`embeddings.py`)** | Bedrock Titan V2 (`1024-d`) + S3 Vectors Cosine | $O(N \log N)$ ANN query (`ap-south-1`) |
+| **Skill Synergy (`complementarity_model.py`)** | Symmetric PyTorch Bilinear + MLP (`0.059 MB`) | $O(1)$ per pair (`<15ms` CPU inference) |
+| **Weight Fusion (`bandit_updater.py`)** | Contextual LinUCB Ridge Bandit + Gaussian Energy ($\sigma=1.5$) | Online $O(d^3)$ with $d=3$ per intent |
+| **Role Assignment (`graph_solver.py`)** | Top-3 Compatibility Outlier-to-Impostor ($K=1$ or $2$) | $O(N^2)$ |
+| **Round Matching (`graph_solver.py`)** | Edmonds' Blossom (`max_weight_matching`) + Round 2 4-Squad Merge | $O(V^3)$, `~3–5ms` for 21 nodes |
+| **Clue Selection (`graph_solver.py`)** | Greedy Minimum Set Cover over distinguishing traits | $O(k \cdot \|U\|)$ (~3 handshakes isolate Impostors) |
+| **Live Dropout Recovery (`graph_solver.py`)** | 1-hop / 3-hop Alternating Augmenting-Path Repair | Local subgraph, `<80ms`, strictly degree-1 primary invariant |
+| **Agentic Narration (`strands_agents.py`)** | Tool-equipped Strands Agents (`@tool`) + Nova Pro + PII Sanitizer | `<6s` timeout safety fallback |
 
 ---
 
@@ -32,22 +58,22 @@ See [`AGENTS.md`](./AGENTS.md) and [`CONTRACTS.md`](./CONTRACTS.md) before modif
 ```bash
 pip install -r ml_engine/requirements.txt
 
-# Run ML, Graph Solver, Benchmark, and End-to-End FastAPI tests (offline mode)
-pytest -s ml_engine/tests/test_ashu_suite.py
+# Run ML, Contextual LinUCB, Graph DSA benchmarks, and FastAPI end-to-end tests
+pytest -v -s ml_engine/tests/test_ashu_suite.py
 
 # Start local FastAPI server
 uvicorn backend.main:app --reload --port 8000
 ```
 
-Environment flags:
+Environment variables:
 - `AWS_REGION=ap-south-1` (DynamoDB, S3 Vectors, API Gateway, Lambda)
-- `BEDROCK_REGION=us-east-1` (Bedrock Nova Pro for Strands Agents)
+- `BEDROCK_REGION=us-east-1` (Amazon Nova Pro for Strands Agents)
 - `OFFLINE_FALLBACK=true|false` (`true` for zero-cost local dev, `false` for live AWS Bedrock + S3 Vectors)
-- `LOCAL_IN_MEMORY=true|false` (`true` for standalone local testing before merging Bhavika's DynamoDB module)
+- `LOCAL_IN_MEMORY=true|false` (`true` for standalone local testing; `false` hydrates from DynamoDB across Lambda cold starts)
 
 ---
 
 ## AI Coding Tools Credit
-In compliance with AWS Winter Hacks 2026 rules, AI coding assistants used during development:
-- **Google Antigravity (Gemini)** — architecture planning, ML/graph/FastAPI implementation, testing, and integration
-- **Visual Studio Code / GitHub** — IDE, version control, and team collaboration
+In compliance with AWS Winter Hacks 2026 guidelines, AI coding assistants used during development:
+- **Google Antigravity (Gemini)** — architecture design, ML/graph/FastAPI implementation, testing, and documentation
+- **Visual Studio Code / GitHub Desktop** — IDE, version control, and team collaboration
