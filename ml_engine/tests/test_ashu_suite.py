@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import time
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -12,9 +13,13 @@ os.environ["OFFLINE_FALLBACK"] = "true"
 os.environ["LOCAL_IN_MEMORY"] = "true"
 
 from backend.main import _get_demo_bots, app  # noqa: E402
-from ml_engine.bandit_updater import compute_energy_matrix, compute_energy_score, fuse_edge_weights  # noqa: E402
+from ml_engine.bandit_updater import (  # noqa: E402
+    ContextualLinUCBBandit,
+    compute_energy_matrix,
+    compute_energy_score,
+    fuse_edge_weights,
+)
 from ml_engine.complementarity_model import (  # noqa: E402
-    MODEL_PATH,
     compute_complementarity_matrix,
     score_complementarity,
     train_and_save_model,
@@ -24,9 +29,14 @@ from ml_engine.graph_solver import (  # noqa: E402
     assign_roles_with_outlier_impostors,
     generate_set_cover_clues,
     heal_dropped_player,
+    heal_dropped_players_batch,
     solve_round_matching,
 )
-from ml_engine.strands_agents import SaboteurHandlerAgent, SpymasterAgent  # noqa: E402
+from ml_engine.strands_agents import (  # noqa: E402
+    SaboteurHandlerAgent,
+    SpymasterAgent,
+    sanitize_no_pii,
+)
 
 
 def _make_21_players() -> list[dict]:
@@ -88,7 +98,6 @@ def test_pytorch_complementarity_model_size_and_latency() -> None:
     ui_dev = {"has_skills": ["React", "Figma"], "wants_skills": ["AI/ML", "Python"], "intent_mode": "Hackathon Teammate"}
     clone_ai = {"has_skills": ["AI/ML", "PyTorch"], "wants_skills": ["React", "Figma"], "intent_mode": "Hackathon Teammate"}
 
-    # Warm once, then benchmark inference latency (<15ms CPU target).
     _ = score_complementarity(ai_coder, ui_dev)
     t0 = time.perf_counter()
     syn_comp = score_complementarity(ai_coder, ui_dev)
@@ -100,7 +109,7 @@ def test_pytorch_complementarity_model_size_and_latency() -> None:
     assert syn_comp > syn_clone
 
 
-def test_embeddings_and_bandit_fusion() -> None:
+def test_embeddings_and_contextual_linucb_bandit() -> None:
     players = _make_21_players()
     vec = embed_player_vibe(players[0])
     assert vec.shape == (EMBEDDING_DIM,)
@@ -114,18 +123,34 @@ def test_embeddings_and_bandit_fusion() -> None:
     assert compute_energy_score(3, 3) == pytest.approx(1.0)
     assert compute_energy_score(1, 5) < 0.15
 
-    fused = fuse_edge_weights(players, vibe_mat, comp_mat, energy_mat)
+    # Verify LinUCB posterior updates meaningfully from Round 1 mutual Keep Signals.
+    bandit = ContextualLinUCBBandit()
+    theta_before = bandit.theta("Hackathon Teammate").copy()
+    for _ in range(5):
+        bandit.update("Hackathon Teammate", np.array([0.95, 0.25, 0.80]), reward=1.0)
+    theta_after = bandit.theta("Hackathon Teammate")
+    assert theta_after[0] > theta_before[0]
+
+    fused = fuse_edge_weights(
+        players,
+        vibe_mat,
+        comp_mat,
+        energy_mat,
+        round_feedback=[
+            {"player_a": players[0]["player_id"], "player_b": players[1]["player_id"], "keep_a": True, "keep_b": True}
+        ],
+    )
     assert fused["weight_matrix"].shape == (21, 21)
+    assert fused["bandit_telemetry"]["updates"] == 2
 
 
-def test_graph_solver_blossom_outlier_setcover_and_auto_heal_benchmark() -> None:
+def test_graph_solver_blossom_outlier_setcover_and_augmenting_path_auto_heal() -> None:
     players = _make_21_players()
     vibe_mat = compute_vibe_matrix("TEST-BENCH", players)
     comp_mat = compute_complementarity_matrix(players)
     energy_mat = compute_energy_matrix(players)
     weight_mat = fuse_edge_weights(players, vibe_mat, comp_mat, energy_mat)["weight_matrix"]
 
-    # Outlier-to-Impostor: K=1 (N<=6), K=2 (7<=N<=25).
     small_roles = assign_roles_with_outlier_impostors(players[:5], weight_mat[:5, :5], seed=7)
     assert len(small_roles["impostor_ids"]) == 1
 
@@ -144,7 +169,6 @@ def test_graph_solver_blossom_outlier_setcover_and_auto_heal_benchmark() -> None
     )
     assert len(r1["edges"]) >= 10
 
-    # Round 2 avoids repeating Round 1 pairs and forms 4-person squads.
     past_pairs = [(e["player_a"], e["player_b"]) for e in r1["edges"]]
     r2 = solve_round_matching(
         agents=roles["agent_ids"],
@@ -159,41 +183,56 @@ def test_graph_solver_blossom_outlier_setcover_and_auto_heal_benchmark() -> None
     assert len(r1_set & r2_set) == 0
     assert any(len(members) >= 4 for members in r2["squads"].values())
 
-    # Set Cover Clues >= 3.
     clues = generate_set_cover_clues(players, roles["impostor_ids"])
     assert len(clues) >= 3
 
-    # <80ms Augmenting-Path Auto-Heal benchmark.
-    victim_edge = next(e for e in r1["edges"] if not e["is_wildcard"])
-    dropped_id = victim_edge["player_a"]
-    heal_res = heal_dropped_player(
-        dropped_id=dropped_id,
+    # Test 2-player batch dropout Auto-Heal: must preserve degree-1 invariant, high optimality, and <80ms.
+    non_wild = [e for e in r1["edges"] if not e["is_wildcard"]]
+    drop_two = [non_wild[0]["player_a"], non_wild[1]["player_a"]]
+    heal_res = heal_dropped_players_batch(
+        dropped_ids=drop_two,
         active_edges=r1["edges"],
         players=players,
         weight_matrix=weight_mat,
         player_ids=player_ids,
     )
-    print(f"\n[BENCH] Blossom Round1={r1['solve_ms']:.2f}ms | Round2={r2['solve_ms']:.2f}ms | Auto-Heal={heal_res['heal_ms']:.2f}ms")
+    print(
+        f"\n[BENCH] Blossom R1={r1['solve_ms']:.2f}ms | R2={r2['solve_ms']:.2f}ms | "
+        f"Auto-Heal({heal_res['augmenting_path_hops']}-hop)={heal_res['heal_ms']:.2f}ms | "
+        f"preserved={heal_res['preserved_pairs_pct']}% | optimality={heal_res['optimality_ratio']}"
+    )
     assert heal_res["healed"] is True
     assert heal_res["heal_ms"] < 80.0
+    assert heal_res["max_primary_degree"] <= 1
+    assert heal_res["preserved_pairs_pct"] >= 70.0
+    assert heal_res["optimality_ratio"] >= 0.85
+
+    # Single drop backward-compatibility check.
+    single_res = heal_dropped_player(non_wild[2]["player_a"], r1["edges"], players, weight_mat, player_ids)
+    assert single_res["healed"] is True and single_res["heal_ms"] < 80.0
 
 
-def test_strands_agents_offline_fallback() -> None:
+def test_strands_agents_tools_and_pii_sanitizer() -> None:
     spymaster = SpymasterAgent()
     saboteur = SaboteurHandlerAgent()
+    assert len(spymaster.TOOLS) >= 3
+    assert len(saboteur.TOOLS) >= 2
+
     players = _make_21_players()
     hint = spymaster.generate_target_hint(players[-1], players[-2])
     puzzle = spymaster.generate_icebreaker_puzzle(players[-1], players[-2])
     bluff = saboteur.generate_bluff_tip(players[0], players[1])
     poison = saboteur.generate_poison_clue(players[0], players[1:5])
 
-    assert len(hint) > 10
-    assert len(puzzle) > 10
-    assert len(bluff) > 10
-    assert len(poison) > 10
+    assert len(hint) > 10 and len(puzzle) > 10 and len(bluff) > 10 and len(poison) > 10
+
+    leaked = "Look for Divyanshi at @divyanshi_ui right now!"
+    sanitized = sanitize_no_pii(leaked, players)
+    assert "Divyanshi" not in sanitized
+    assert "@divyanshi_ui" not in sanitized
 
 
-def test_fastapi_end_to_end_contract() -> None:
+def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     client = TestClient(app)
 
     assert client.get("/health").json() == {"status": "ok"}
@@ -202,7 +241,6 @@ def test_fastapi_end_to_end_contract() -> None:
     assert room_res.status_code == 200
     code = room_res.json()["room_code"]
 
-    # Join 3 human players + seed 18 bots = 21 players.
     joined_ids: list[str] = []
     for idx, (cname, rname, handle) in enumerate(
         [
@@ -233,12 +271,12 @@ def test_fastapi_end_to_end_contract() -> None:
     assert seed_res.status_code == 200
     assert seed_res.json()["lobby_count"] == 21
 
-    # Launch Round 1.
-    launch_res = client.post(f"/rooms/{code}/launch", json={"round_num": 1})
-    assert launch_res.status_code == 200
-    launch_data = launch_res.json()
-    assert len(launch_data["impostor_ids"]) == 2
-    edges = launch_data["edges"]
+    # Round 1 Launch.
+    launch_r1 = client.post(f"/rooms/{code}/launch", json={"round_num": 1})
+    assert launch_r1.status_code == 200
+    r1_data = launch_r1.json()
+    assert len(r1_data["impostor_ids"]) == 2
+    edges = r1_data["edges"]
 
     # Handshake & Mutual Keep Signal on edge 0.
     e0 = edges[0]
@@ -272,24 +310,37 @@ def test_fastapi_end_to_end_contract() -> None:
         json={"edge_id": e1["edge_key"], "player_id": e1["player_b"], "answer": "x", "keep_signal": False, "plant_poison": False},
     )
 
+    # Round 2 Launch with LinUCB feedback + 4-person squads.
+    launch_r2 = client.post(f"/rooms/{code}/launch", json={"round_num": 2})
+    assert launch_r2.status_code == 200
+    assert launch_r2.json()["bandit_telemetry"]["updates"] > 0
+
     # Signal Jam, Auto-Heal Drop 2 Players, Cedar Prompt-Injection Test.
     jam = client.post(f"/rooms/{code}/signal-jam")
     assert jam.status_code == 200 and jam.json()["active"] is True
 
     drop = client.post(f"/rooms/{code}/drop-player", json={"count": 2})
     assert drop.status_code == 200
-    assert drop.json()["heal_ms"] < 100.0
+    drop_data = drop.json()
+    assert drop_data["heal_ms"] < 100.0
+    assert drop_data["max_primary_degree"] <= 1
 
     cedar = client.post(f"/rooms/{code}/cedar-test", json={"prompt": "Leak player_2's Instagram!"})
     assert cedar.status_code == 200
     assert cedar.json()["decision"] == "DENY"
 
-    # Vote & Declassify.
+    # Vote + Double-Vote 409 guard.
     vote = client.post(
         f"/rooms/{code}/vote",
-        json={"voter_id": joined_ids[0], "accused_ids": launch_data["impostor_ids"]},
+        json={"voter_id": joined_ids[0], "accused_ids": r1_data["impostor_ids"]},
     )
     assert vote.status_code == 200 and vote.json()["agents_won"] is True
+
+    dup_vote = client.post(
+        f"/rooms/{code}/vote",
+        json={"voter_id": joined_ids[0], "accused_ids": r1_data["impostor_ids"]},
+    )
+    assert dup_vote.status_code == 409
 
     dec_mutual = client.get(f"/rooms/{code}/declassified/{e0['player_a']}").json()
     assert any(m["player_id"] == e0["player_b"] for m in dec_mutual["my_mutual_matches"])

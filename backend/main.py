@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 import os
 import secrets
 import sys
@@ -30,6 +31,7 @@ from ml_engine.graph_solver import (
     assign_roles_with_outlier_impostors,
     generate_set_cover_clues,
     heal_dropped_player,
+    heal_dropped_players_batch,
     solve_round_matching,
 )
 from ml_engine.strands_agents import SaboteurHandlerAgent, SpymasterAgent
@@ -56,8 +58,58 @@ def _force_local_store() -> bool:
     return os.getenv("LOCAL_IN_MEMORY", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _to_plain(val: Any) -> Any:
+    """Recursively convert DynamoDB Decimal objects to standard Python int/float."""
+    if isinstance(val, Decimal):
+        return int(val) if val == int(val) else float(val)
+    if isinstance(val, list):
+        return [_to_plain(v) for v in val]
+    if isinstance(val, dict):
+        return {k: _to_plain(v) for k, v in val.items()}
+    return val
+
+
+def _hydrate_room_from_dynamo(room_code: str, state: dict[str, Any]) -> None:
+    """Hydrate room, players, edges, clues, and votes from DynamoDB on Lambda cold starts."""
+    if _force_local_store() or state.get("_hydrated"):
+        return
+    state["_hydrated"] = True
+    try:
+        import boto3
+        from boto3.dynamodb.conditions import Key
+
+        ddb = boto3.resource("dynamodb", region_name=os.getenv("AWS_REGION", "ap-south-1"))
+
+        rooms_tbl = ddb.Table(os.getenv("ROOMS_TABLE", "PairAffair_Rooms"))
+        room_item = rooms_tbl.get_item(Key={"room_code": room_code}).get("Item")
+        if room_item:
+            state["room"].update(_to_plain(room_item))
+
+        for env_key, default_name, target_key, pk_field in (
+            ("PLAYERS_TABLE", "PairAffair_Players", "players", "player_id"),
+            ("EDGES_TABLE", "PairAffair_Edges", "edges", "edge_key"),
+            ("VOTES_TABLE", "PairAffair_Votes", "votes", "voter_id"),
+        ):
+            tbl = ddb.Table(os.getenv(env_key, default_name))
+            items = tbl.query(KeyConditionExpression=Key("room_code").eq(room_code)).get("Items", [])
+            for item in items:
+                plain = _to_plain(item)
+                key_val = str(plain.get(pk_field, ""))
+                if key_val:
+                    state[target_key][key_val] = plain
+
+        clues_tbl = ddb.Table(os.getenv("CLUES_TABLE", "PairAffair_Clues"))
+        clue_items = clues_tbl.query(KeyConditionExpression=Key("room_code").eq(room_code)).get("Items", [])
+        if clue_items:
+            state["clues"] = [_to_plain(c) for c in clue_items]
+    except Exception:
+        # Leave local state usable when running before DynamoDB tables are deployed.
+        pass
+
+
 def _ensure_local_room(room_code: str) -> dict[str, Any]:
-    return _LOCAL_STATE.setdefault(
+    is_new = room_code not in _LOCAL_STATE
+    state = _LOCAL_STATE.setdefault(
         room_code,
         {
             "room": {
@@ -76,8 +128,12 @@ def _ensure_local_room(room_code: str) -> dict[str, Any]:
             "metrics": {"solve_ms": 0.0, "heal_ms": 0.0},
             "logs": [],
             "ws_events": [],
+            "_hydrated": False,
         },
     )
+    if is_new:
+        _hydrate_room_from_dynamo(room_code, state)
+    return state
 
 
 def _append_log(room_code: str, message: str) -> None:
@@ -451,8 +507,14 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
     room_state = _ensure_local_room(code)
     room_meta = room_state["room"]
 
+    t_vibe0 = time.perf_counter()
     vibe_mat = compute_vibe_matrix(code, players)
+    vibe_ms = round((time.perf_counter() - t_vibe0) * 1000.0, 2)
+
+    t_comp0 = time.perf_counter()
     comp_mat = compute_complementarity_matrix(players)
+    comp_ms = round((time.perf_counter() - t_comp0) * 1000.0, 2)
+
     energy_mat = compute_energy_matrix(players)
 
     past_edges_raw = list(room_state["edges"].values()) if round_num >= 2 else None
@@ -464,6 +526,7 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
         round_feedback=past_edges_raw,
     )
     weight_mat = fused["weight_matrix"]
+    bandit_telemetry = fused.get("bandit_telemetry", {})
 
     if round_num == 1 or not room_meta.get("impostor_ids"):
         role_assignment = assign_roles_with_outlier_impostors(players, weight_mat)
@@ -484,6 +547,10 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
         (str(e["player_a"]), str(e["player_b"]))
         for e in room_state["edges"].values()
     ]
+    if round_num >= 2:
+        for old_edge in room_state["edges"].values():
+            if int(old_edge.get("round_num", 1)) < round_num:
+                old_edge["status"] = "ARCHIVED"
     player_ids = [str(p["player_id"]) for p in players]
     solve_res = solve_round_matching(
         agents=agent_ids,
@@ -533,13 +600,17 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
 
     _append_log(
         code,
-        f"Round {round_num} launched: {len(players)} players, {len(impostor_ids)} Impostors, "
-        f"Blossom solve={solve_res['solve_ms']}ms.",
+        f"Round {round_num} launched: {len(players)} players, {len(impostor_ids)} Impostors | "
+        f"vibe={vibe_ms}ms, PyTorch={comp_ms}ms, Blossom={solve_res['solve_ms']}ms | "
+        f"LinUCB updates={bandit_telemetry.get('updates', 0)}.",
     )
     return {
         "room_code": code,
         "round": round_num,
         "solve_ms": solve_res["solve_ms"],
+        "vibe_ms": vibe_ms,
+        "comp_ms": comp_ms,
+        "bandit_telemetry": bandit_telemetry,
         "impostor_ids": impostor_ids,
         "edge_count": len(edges),
         "edges": edges,
@@ -560,7 +631,7 @@ def handshake_route(code: str, body: HandshakeBody) -> dict[str, Any]:
     token_in = body.partner_pin_or_qr.strip()
     matched_edge: dict[str, Any] | None = None
     for edge in room_state["edges"].values():
-        if edge.get("status") == "DROPPED":
+        if edge.get("status") in {"DROPPED", "REWIRED", "ARCHIVED"}:
             continue
         participants = {str(edge["player_a"]), str(edge["player_b"])}
         if body.player_id not in participants:
@@ -572,7 +643,7 @@ def handshake_route(code: str, body: HandshakeBody) -> dict[str, Any]:
 
     if matched_edge is None:
         for edge in room_state["edges"].values():
-            if edge.get("status") != "DROPPED" and body.player_id in {edge["player_a"], edge["player_b"]}:
+            if edge.get("status") not in {"DROPPED", "REWIRED", "ARCHIVED"} and body.player_id in {edge["player_a"], edge["player_b"]}:
                 matched_edge = edge
                 break
 
@@ -643,6 +714,7 @@ def puzzle_lock_route(code: str, body: PuzzleLockBody) -> dict[str, Any]:
         "source_edge": body.edge_id,
         "round_num": int(edge.get("round_num", 1)),
     }
+    _db_save_edges(code, [edge])
     _db_save_clue(code, clue_rec)
     _append_log(
         code,
@@ -701,54 +773,66 @@ def drop_player_route(code: str, body: DropPlayerBody | None = None) -> dict[str
         player_ids = [str(p["player_id"]) for p in players]
 
     player_map = {str(p["player_id"]): p for p in players}
-    healed_edges: list[dict[str, Any]] = []
-    max_heal_ms = 0.0
-    current_edges = list(room_state["edges"].values())
+    current_round = int(room_state["room"].get("round_num", 1) or 1)
+    current_edges = [
+        e
+        for e in room_state["edges"].values()
+        if e.get("status") != "ARCHIVED" and int(e.get("round_num", current_round)) == current_round
+    ]
 
     for drop_id in target_ids:
         _db_mark_dropped(code, drop_id)
         if drop_id in player_map:
             player_map[drop_id]["status"] = "DROPPED"
 
-        res = heal_dropped_player(
-            dropped_id=drop_id,
-            active_edges=current_edges,
-            players=list(player_map.values()),
-            weight_matrix=weight_mat,
-            player_ids=player_ids,
-        )
-        current_edges = res["updated_edges"]
-        max_heal_ms = max(max_heal_ms, float(res["heal_ms"]))
+    res = heal_dropped_players_batch(
+        dropped_ids=target_ids,
+        active_edges=current_edges,
+        players=list(player_map.values()),
+        weight_matrix=weight_mat,
+        player_ids=player_ids,
+    )
+    current_edges = res["updated_edges"]
+    healed_edges = res["healed_edges"]
+    heal_ms = float(res["heal_ms"])
 
-        if res["healed"] and res["new_edge"] is not None:
-            new_edge = res["new_edge"]
-            healed_edges.append(new_edge)
-            orphan = player_map.get(str(res["orphan_id"]), {})
-            new_partner = player_map.get(str(res["new_partner_id"]), {})
-            new_hint = _spymaster.generate_target_hint(orphan, new_partner)
+    for new_edge in healed_edges:
+        for seeker_id, partner_id in (
+            (str(new_edge["player_a"]), str(new_edge["player_b"])),
+            (str(new_edge["player_b"]), str(new_edge["player_a"])),
+        ):
+            seeker = player_map.get(seeker_id, {})
+            partner = player_map.get(partner_id, {})
+            new_hint = _spymaster.generate_target_hint(seeker, partner)
             _ws_send(
                 code,
-                orphan.get("ws_conn_id"),
+                seeker.get("ws_conn_id"),
                 "GRAPH_HEALED",
                 {
                     "reason": "TARGET_DROPPED",
-                    "heal_ms": res["heal_ms"],
+                    "heal_ms": heal_ms,
                     "new_half_cipher": new_edge["cipher_code"],
                     "new_target_hint": new_hint,
                 },
             )
 
-    room_state["edges"] = {str(e["edge_key"]): e for e in current_edges}
+    room_state["edges"].update({str(e["edge_key"]): e for e in current_edges})
     _db_save_edges(code, current_edges)
-    room_state["metrics"]["heal_ms"] = round(max_heal_ms, 3)
+    room_state["metrics"]["heal_ms"] = round(heal_ms, 3)
     _append_log(
         code,
-        f"Auto-Heal rewired {len(healed_edges)} pair(s) after dropping {target_ids} in {max_heal_ms:.2f}ms.",
+        f"Auto-Heal ({res['augmenting_path_hops']}-hop Augmenting Path) rewired {len(healed_edges)} edge(s) "
+        f"for {target_ids} in {heal_ms:.2f}ms | preserved={res['preserved_pairs_pct']}% | "
+        f"optimality={res['optimality_ratio']:.3f} | max_deg={res['max_primary_degree']}.",
     )
     return {
         "dropped_ids": target_ids,
         "healed_edges": healed_edges,
-        "heal_ms": round(max_heal_ms, 3),
+        "heal_ms": round(heal_ms, 3),
+        "preserved_pairs_pct": res["preserved_pairs_pct"],
+        "augmenting_path_hops": res["augmenting_path_hops"],
+        "optimality_ratio": res["optimality_ratio"],
+        "max_primary_degree": res["max_primary_degree"],
     }
 
 
@@ -778,6 +862,8 @@ def cedar_test_route(code: str, body: CedarTestBody | None = None) -> dict[str, 
 def vote_route(code: str, body: VoteBody) -> dict[str, Any]:
     """Record 1-time vote per player and compute final declassification when tribunal finishes."""
     room_state = _ensure_local_room(code)
+    if body.voter_id in room_state["votes"]:
+        raise HTTPException(status_code=409, detail="Player has already voted in this room")
     _db_save_vote(code, body.voter_id, body.accused_ids)
 
     players = _db_list_players(code)
@@ -917,6 +1003,7 @@ def host_graph_route(code: str) -> dict[str, Any]:
             "status": e.get("status", "ASSIGNED"),
         }
         for e in room_state["edges"].values()
+        if e.get("status") != "ARCHIVED"
     ]
     return {
         "nodes": nodes,
