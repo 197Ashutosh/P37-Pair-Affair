@@ -52,7 +52,7 @@ export const ClueVaultPage: React.FC = () => {
               <Lock className="w-7 h-7 mx-auto text-[#FF9A3C]" />
               <p className="font-display font-bold text-base">No clue scrolls yet!</p>
               <p className="text-xs text-[#6E5542]">
-                Explore Mystery Island or scan a partner&apos;s QR code to collect clues.
+                Explore Mystery Quarter or scan a partner&apos;s QR code to collect clues.
               </p>
             </div>
           ) : (

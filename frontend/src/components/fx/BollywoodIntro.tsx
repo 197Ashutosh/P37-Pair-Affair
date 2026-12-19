@@ -86,7 +86,7 @@ export const BollywoodIntro: React.FC<BollywoodIntroProps> = ({
               exit={{ opacity: 0 }}
               className="font-display font-bold text-2xl sm:text-3xl text-[#2D241E] leading-snug"
             >
-              Every island holds a secret.
+              Every district holds a secret.
               <br />
               Someone here wears a hidden mask!
             </motion.p>

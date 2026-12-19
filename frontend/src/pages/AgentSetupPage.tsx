@@ -100,7 +100,7 @@ export const AgentSetupPage: React.FC = () => {
         intent_mode: isHackathon ? collabType : state.eventSubLabel || 'Chill Squad',
         weird_hobby:
           [weirdHobby.trim(), ...customNotes, ...interests.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 220) ||
-          'Loves exploring islands',
+          'Loves exploring hidden city spots',
         music_vibe: isHackathon
           ? `${collabType} • ${favAnimeOrArtist.trim() || 'Focus beats'}`
           : favAnimeOrArtist.trim() || interests.slice(0, 3).join(', '),
@@ -121,7 +121,7 @@ export const AgentSetupPage: React.FC = () => {
       });
       navigate(`/lobby/${roomCode}`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not enter island.', {
+      notify(err instanceof Error ? err.message : 'Could not enter city.', {
         tone: 'error',
         persistent: true,
       });

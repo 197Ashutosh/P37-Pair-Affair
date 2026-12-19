@@ -231,8 +231,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             lobbyCodenames: event.payload.codenames,
           }));
           break;
-        case 'MISSION_LAUNCHED':
+        case 'MISSION_LAUNCHED': {
           soundEngine.playMatch();
+          const rawEndTs = event.payload.timer_end_ts;
+          const normalizedEndTs =
+            typeof rawEndTs === 'number' && rawEndTs > 0
+              ? rawEndTs < 1e12
+                ? rawEndTs * 1000
+                : rawEndTs
+              : Date.now() + 20 * 60 * 1000;
           setState((prev) => ({
             ...prev,
             role: event.payload.role,
@@ -240,7 +247,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             halfCipher: event.payload.half_cipher,
             targetHint: event.payload.target_hint,
             bluffTip: event.payload.bluff_tip || prev.bluffTip,
-            timerEndTs: event.payload.timer_end_ts || Date.now() + 20 * 60 * 1000,
+            timerEndTs: normalizedEndTs,
           }));
           notify(pickRandom(MATCHMAKING_LINES[eventCategoryRef.current]), {
             subtext: `Match locked — ${event.payload.round === 1 ? '20-min hunt active!' : 'Graph updated!'}`,
@@ -248,6 +255,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             durationMs: 6000,
           });
           break;
+        }
         case 'HANDSHAKE_SYNC': {
           const key = event.payload.edge_id;
           const now = Date.now();

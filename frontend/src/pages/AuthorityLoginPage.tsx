@@ -108,7 +108,7 @@ export const AuthorityLoginPage: React.FC = () => {
               disabled={loading}
               className="game-btn w-full py-3.5 rounded-2xl bg-[#FFD166] text-base uppercase inline-flex items-center justify-center gap-2"
             >
-              {loading ? 'Checking...' : 'Open Island Control Center'} <ArrowRight className="w-5 h-5" />
+              {loading ? 'Checking...' : 'Open Live Control Center'} <ArrowRight className="w-5 h-5" />
             </button>
           </form>
         </section>
