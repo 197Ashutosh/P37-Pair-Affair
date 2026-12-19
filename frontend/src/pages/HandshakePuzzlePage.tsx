@@ -21,7 +21,6 @@ import { SignalHeistGame } from '../components/game/SignalHeistGame';
 import { FestiveShell } from '../components/layout/FestiveShell';
 import { useToast } from '../components/ui/ToastProvider';
 import { useGame } from '../context/GameContext';
-import { getTheme } from '../data/themes';
 import { api } from '../services/api';
 import { soundEngine } from '../services/soundEngine';
 
@@ -30,7 +29,6 @@ export const HandshakePuzzlePage: React.FC = () => {
   const navigate = useNavigate();
   const { state, addLocalClue, incrementHandshake } = useGame();
   const { notify } = useToast();
-  const theme = getTheme(state.themeId);
   const roomCode = state.roomCode || 'WINTER';
 
   const [partnerPin, setPartnerPin] = useState('');
@@ -101,7 +99,7 @@ export const HandshakePuzzlePage: React.FC = () => {
         round_num: state.round,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
-      notify(plantPoison && impostorAllowed ? 'Poison Clue injected into room vault!' : 'New Clue unlocked!', {
+      notify(plantPoison && impostorAllowed ? 'Fake Clue planted!' : 'Clue Scroll unlocked!', {
         tone: plantPoison && impostorAllowed ? 'alert' : 'clue',
       });
     } catch (err) {
@@ -133,46 +131,41 @@ export const HandshakePuzzlePage: React.FC = () => {
 
       <FestiveShell scene="fireplace" scrollMode="page">
         <div className="space-y-3 pb-4">
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="game-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-[0.2em]" style={{ color: theme.primary }}>
-                Handshake &amp; Challenge // {activeEdgeId}
+              <span className="font-mono text-[10px] font-bold uppercase text-[#1FAF73]">
+                QR Handshake &bull; {activeEdgeId}
               </span>
-              <h1 className="font-display font-bold text-xl" style={{ color: theme.ink }}>
-                {unlockedClue ? 'Clue Recovered!' : puzzlePrompt ? 'Complete Challenge Together' : 'Meet & Scan IRL'}
+              <h1 className="font-display font-bold text-xl leading-tight">
+                {unlockedClue ? 'Clue Unlocked!' : puzzlePrompt ? 'Solve Together!' : 'Meet & Scan IRL'}
               </h1>
             </div>
             {puzzlePrompt && !unlockedClue && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#E63956]/20 border border-[#E63956]/60 text-[#FFD6DF] font-mono font-bold text-sm shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F04E5E] text-white border-2 border-[#4A2C18] font-mono font-bold text-sm shrink-0">
                 <Clock className="w-3.5 h-3.5" /> {timerSec}s
               </span>
             )}
           </div>
 
-          {/* Phase 1: QR + 4-Digit Signal PIN */}
           {!puzzlePrompt && (
-            <section
-              className="rounded-3xl p-4 space-y-4"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <div className="grid grid-cols-2 gap-3 items-center rounded-2xl bg-black/35 border border-white/10 p-3">
+            <section className="game-panel rounded-3xl p-4 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3 items-center rounded-2xl bg-[#FFF3D4] border-2 border-[#C9A87C] p-3">
                 <div className="flex flex-col items-center">
-                  <div className="bg-white p-2 rounded-xl shadow-md">
-                    <QRCodeSVG value={myQrPayload} size={106} />
+                  <div className="bg-white p-2 rounded-xl border-2 border-[#4A2C18]">
+                    <QRCodeSVG value={myQrPayload} size={102} />
                   </div>
-                  <span className="mt-1.5 text-[9px] font-mono uppercase tracking-wider text-[#C5BBA8]">
+                  <span className="mt-1 text-[9px] font-mono font-bold uppercase text-[#7A4B2A]">
                     Your Live QR
                   </span>
                 </div>
-                <div className="h-full rounded-xl bg-[#251D17] border border-[#F4A261]/45 p-3 flex flex-col items-center justify-center text-center">
-                  <span className="text-[9px] font-mono uppercase tracking-wider text-[#F4A261]">
+                <div className="h-full rounded-xl bg-[#FFD166] border-2 border-[#4A2C18] p-3 flex flex-col items-center justify-center text-center">
+                  <span className="text-[9px] font-mono font-bold uppercase text-[#4A2C18]">
                     4-Digit PIN
                   </span>
-                  <span className="font-mono font-extrabold text-3xl tracking-[0.18em] text-[#FFF8EB] my-1">
+                  <span className="font-mono font-extrabold text-3xl tracking-[0.14em] text-[#2D241E] my-1">
                     {state.myPin}
                   </span>
-                  <span className="text-[9px] font-mono text-[#C5BBA8]">No camera? Say aloud</span>
+                  <span className="text-[10px] font-bold text-[#593822]">Read aloud IRL</span>
                 </div>
               </div>
 
@@ -189,15 +182,14 @@ export const HandshakePuzzlePage: React.FC = () => {
                     value={partnerPin}
                     onChange={(e) => setPartnerPin(e.target.value.toUpperCase())}
                     placeholder="Partner PIN"
-                    className="flex-1 min-w-0 rounded-xl bg-black/40 border border-white/20 px-3.5 py-2.5 font-mono font-bold text-base tracking-[0.22em] text-center text-[#FFF8EB] focus:outline-none focus:border-[#4CC9D6]"
+                    className="game-input flex-1 min-w-0 rounded-xl px-3 py-2.5 font-mono text-base tracking-[0.2em] text-center"
                   />
                   <button
                     type="submit"
                     disabled={pairing}
-                    className="px-5 rounded-xl font-display font-bold text-xs uppercase inline-flex items-center gap-1.5"
-                    style={{ backgroundColor: theme.primary, color: '#0E1726' }}
+                    className="game-btn px-5 rounded-xl bg-[#52C44D] text-white text-xs uppercase inline-flex items-center gap-1"
                   >
-                    <KeyRound className="w-4 h-4" /> {pairing ? 'Sync' : 'Pair'}
+                    <KeyRound className="w-4 h-4" /> Pair
                   </button>
                 </div>
 
@@ -205,13 +197,13 @@ export const HandshakePuzzlePage: React.FC = () => {
                   type="button"
                   disabled={pairing}
                   onClick={() => void handleVerifyHandshake('4829')}
-                  className="w-full py-2.5 rounded-xl bg-white/10 border border-white/15 font-display font-bold text-xs inline-flex items-center justify-center gap-1.5 hover:border-[#F4A261]/60"
+                  className="game-btn w-full py-2.5 rounded-xl bg-[#2EC4C6] text-[#2D241E] text-xs uppercase inline-flex items-center justify-center gap-1.5"
                 >
-                  <QrCode className="w-4 h-4 text-[#F4A261]" /> Quick Demo Handshake Burst
+                  <QrCode className="w-4 h-4" /> Demo Handshake Burst
                 </button>
 
                 {pairError && (
-                  <p className="text-xs font-mono text-[#FFD6DF] bg-[#E63956]/20 border border-[#E63956]/50 rounded-xl px-3 py-2">
+                  <p className="text-xs font-bold text-[#F04E5E] bg-[#FFF0F1] border-2 border-[#F04E5E] rounded-xl px-3 py-2">
                     {pairError}
                   </p>
                 )}
@@ -219,80 +211,68 @@ export const HandshakePuzzlePage: React.FC = () => {
             </section>
           )}
 
-          {/* Phase 2: Choose Classic 60s Icebreaker OR SIGNAL HEIST Co-op Mini-Game */}
           {puzzlePrompt && !unlockedClue && (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-1.5 bg-black/35 p-1 rounded-xl border border-white/10">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setMode('puzzle')}
-                  className="py-2 rounded-lg text-xs font-display font-bold inline-flex items-center justify-center gap-1.5"
-                  style={{
-                    backgroundColor: mode === 'puzzle' ? theme.primary : 'transparent',
-                    color: mode === 'puzzle' ? '#0E1726' : theme.inkMuted,
-                  }}
+                  className={`game-btn py-2.5 rounded-xl text-xs uppercase inline-flex items-center justify-center gap-1.5 ${
+                    mode === 'puzzle' ? 'bg-[#2EC4C6]' : 'bg-[#FFFCF4]'
+                  }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> 60s Icebreaker
+                  <Sparkles className="w-3.5 h-3.5" /> 60s Puzzle
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('heist')}
-                  className="py-2 rounded-lg text-xs font-display font-bold inline-flex items-center justify-center gap-1.5"
-                  style={{
-                    backgroundColor: mode === 'heist' ? theme.accent : 'transparent',
-                    color: mode === 'heist' ? '#0E1726' : theme.inkMuted,
-                  }}
+                  className={`game-btn py-2.5 rounded-xl text-xs uppercase inline-flex items-center justify-center gap-1.5 ${
+                    mode === 'heist' ? 'bg-[#FFD166]' : 'bg-[#FFFCF4]'
+                  }`}
                 >
                   <Radio className="w-3.5 h-3.5" /> Signal Heist
                 </button>
               </div>
 
-              {/* Private Keep Signal + Impostor Poison Controls (shared across both modes!) */}
-              <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setKeepSignal((v) => !v)}
+                className={`w-full text-left p-3 rounded-2xl border-[2.5px] flex items-center justify-between gap-2 ${
+                  keepSignal ? 'bg-[#E6FAF0] border-[#1FAF73]' : 'bg-[#FFFCF4] border-[#C9A87C]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-xs inline-flex items-center gap-1.5">
+                    <Heart className={`w-3.5 h-3.5 ${keepSignal ? 'fill-[#1FAF73] text-[#1FAF73]' : ''}`} />
+                    Private Keep Signal
+                  </p>
+                  <p className="text-[10px] font-bold text-[#6E5542] truncate">
+                    <EyeOff className="w-2.5 h-2.5 inline mr-1" /> Reveals socials only if BOTH tap Keep
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-white border-2 border-[#4A2C18] font-mono text-[10px] font-bold">
+                  {keepSignal ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {impostorAllowed && (
                 <button
                   type="button"
-                  onClick={() => setKeepSignal((v) => !v)}
-                  className={`w-full text-left p-3 rounded-2xl border flex items-center justify-between gap-2 ${
-                    keepSignal ? 'bg-[#34D399]/15 border-[#34D399]/60' : 'bg-black/30 border-white/15'
+                  onClick={() => setPlantPoison((v) => !v)}
+                  className={`w-full text-left p-3 rounded-2xl border-[2.5px] flex items-center justify-between gap-2 ${
+                    plantPoison ? 'bg-[#F04E5E] text-white border-[#4A2C18]' : 'bg-[#FFF0F1] border-[#F04E5E]'
                   }`}
                 >
-                  <div className="min-w-0">
+                  <div>
                     <p className="font-display font-bold text-xs inline-flex items-center gap-1.5">
-                      <Heart className={`w-3.5 h-3.5 ${keepSignal ? 'fill-[#34D399] text-[#34D399]' : ''}`} />
-                      Private Keep Signal
-                    </p>
-                    <p className="text-[10px] font-mono text-[#C5BBA8] truncate">
-                      <EyeOff className="w-2.5 h-2.5 inline mr-1" />
-                      Unlocks socials only if BOTH tap Keep
+                      <Flame className="w-3.5 h-3.5" /> Plant Fake Clue (Impostor)
                     </p>
                   </div>
-                  <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-black/40 border border-white/20">
-                    {keepSignal ? 'ON' : 'OFF'}
+                  <span className="px-2 py-0.5 rounded-full bg-white text-[#2D241E] border border-[#4A2C18] font-mono text-[10px] font-bold">
+                    {plantPoison ? 'ON' : 'OFF'}
                   </span>
                 </button>
-
-                {impostorAllowed && (
-                  <button
-                    type="button"
-                    onClick={() => setPlantPoison((v) => !v)}
-                    className={`w-full text-left p-3 rounded-2xl border flex items-center justify-between gap-2 ${
-                      plantPoison ? 'bg-[#E63956]/25 border-[#E63956]' : 'bg-black/30 border-[#E63956]/40'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="font-display font-bold text-xs text-[#FF85A1] inline-flex items-center gap-1.5">
-                        <Flame className="w-3.5 h-3.5" /> Plant Fake Clue (Impostor)
-                      </p>
-                      <p className="text-[10px] font-mono text-[#C5BBA8] truncate">
-                        Slip decoy evidence into the room Clue Board
-                      </p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-black/40 border border-[#E63956]/60">
-                      {plantPoison ? 'ARMED' : 'OFF'}
-                    </span>
-                  </button>
-                )}
-              </div>
+              )}
 
               {mode === 'heist' ? (
                 <SignalHeistGame
@@ -305,14 +285,10 @@ export const HandshakePuzzlePage: React.FC = () => {
                     e.preventDefault();
                     void lockWithAnswer(answer);
                   }}
-                  className="rounded-3xl p-4 space-y-3"
-                  style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
+                  className="game-panel rounded-3xl p-4 space-y-3"
                 >
-                  <div className="rounded-2xl bg-black/35 border border-white/10 p-3">
-                    <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-[#4CC9D6] block mb-1">
-                      Personalized Icebreaker
-                    </span>
-                    <p className="text-xs sm:text-sm leading-relaxed">{puzzlePrompt}</p>
+                  <div className="rounded-2xl bg-[#FFF3D4] border-2 border-[#C9A87C] p-3">
+                    <p className="text-xs sm:text-sm font-bold leading-snug">{puzzlePrompt}</p>
                   </div>
                   <input
                     type="text"
@@ -320,57 +296,52 @@ export const HandshakePuzzlePage: React.FC = () => {
                     value={answer}
                     onChange={(e) => setAnswer(e.target.value)}
                     placeholder="Type what you both agreed on..."
-                    className="w-full rounded-xl bg-black/40 border border-white/20 px-3.5 py-2.5 text-xs text-[#FFF8EB]"
+                    className="game-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                   />
                   <button
                     type="submit"
                     disabled={locking}
-                    className="w-full py-3 rounded-xl font-display font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2"
-                    style={{ backgroundColor: theme.secondary, color: '#0E1726' }}
+                    className="game-btn w-full py-3 rounded-2xl bg-[#FFD166] text-sm uppercase inline-flex items-center justify-center gap-2"
                   >
-                    <Lock className="w-4 h-4" /> {locking ? 'Locking...' : 'Lock Puzzle & Unlock Clue'}
+                    <Lock className="w-4 h-4" /> {locking ? 'Locking...' : 'Lock Puzzle & Get Clue'}
                   </button>
                 </form>
               )}
             </div>
           )}
 
-          {/* Phase 3: Unlocked Clue */}
           {unlockedClue && (
             <motion.section
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="rounded-3xl bg-[#162724] border border-[#34D399]/55 p-5 space-y-4"
+              className="game-panel rounded-3xl bg-[#E6FAF0] p-5 space-y-3.5"
             >
               <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-7 h-7 text-[#34D399] shrink-0" />
+                <CheckCircle2 className="w-8 h-8 text-[#1FAF73]" />
                 <div>
-                  <h2 className="font-display font-bold text-lg text-[#FFF8EB]">Signal Locked!</h2>
-                  <p className="text-[10px] font-mono text-[#A7F3D0] uppercase">
-                    AWS Cedar Mutual Lock Hidden
+                  <h2 className="font-display font-bold text-xl">Handshake Complete!</h2>
+                  <p className="text-[10px] font-mono font-bold text-[#157850] uppercase">
+                    AWS Cedar Mutual Lock Saved
                   </p>
                 </div>
               </div>
-              <div className="rounded-2xl bg-black/40 border border-[#F4A261]/40 p-4">
-                <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-[#F4A261] block mb-1">
-                  Unlocked Clue
-                </span>
-                <p className="text-sm font-medium leading-relaxed text-[#FFF8EB]">{unlockedClue}</p>
+              <div className="rounded-2xl bg-white border-2 border-[#4A2C18] p-4">
+                <p className="text-sm font-bold leading-snug">{unlockedClue}</p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => navigate(`/clues/${roomCode}`)}
-                  className="py-2.5 rounded-xl bg-[#4CC9D6] text-[#0E1726] font-display font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                  className="game-btn py-2.5 rounded-xl bg-[#FFD166] text-xs uppercase inline-flex items-center justify-center gap-1"
                 >
                   <FileWarning className="w-4 h-4" /> Clue Board
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(`/mission/${roomCode}`)}
-                  className="py-2.5 rounded-xl bg-white/10 text-white font-display font-bold text-xs"
+                  className="game-btn py-2.5 rounded-xl bg-[#52C44D] text-white text-xs uppercase"
                 >
-                  Back to HQ
+                  Back to World
                 </button>
               </div>
             </motion.section>

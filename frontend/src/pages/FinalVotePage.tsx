@@ -18,7 +18,6 @@ export const FinalVotePage: React.FC = () => {
   const { state, recordVoteIds, syncFromMock } = useGame();
   const { notify } = useToast();
 
-  // Synchronized 20-second deadline (uses server tribunalEndTs if pushed via WS)
   const endTsRef = useRef<number>(
     state.tribunalEndTs > Date.now() && state.tribunalEndTs - Date.now() <= 21_000
       ? state.tribunalEndTs
@@ -42,9 +41,7 @@ export const FinalVotePage: React.FC = () => {
           accused_ids: idsToSubmit,
         });
       } catch (err) {
-        notify(err instanceof Error ? err.message : 'Vote submitted offline — opening reveal.', {
-          tone: 'alert',
-        });
+        notify(err instanceof Error ? err.message : 'Opening reveal...', { tone: 'alert' });
       } finally {
         soundEngine.playCelebration();
         navigate(`/declassified/${roomCode}`);
@@ -63,9 +60,7 @@ export const FinalVotePage: React.FC = () => {
       const left = Math.max(0, Math.ceil((endTsRef.current - Date.now()) / 1000));
       setTimerSec(left);
       if (left <= 5 && left > 0) soundEngine.playTick();
-      if (left === 0 && !autoLockedRef.current) {
-        void lockVote(selectedIds);
-      }
+      if (left === 0 && !autoLockedRef.current) void lockVote(selectedIds);
     }, 250);
     return () => window.clearInterval(id);
   }, [lockVote, selectedIds]);
@@ -82,71 +77,60 @@ export const FinalVotePage: React.FC = () => {
   return (
     <FestiveShell scene="mission" moodOverride="impostor">
       <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-        {/* Dramatic 20-Second Siren Banner */}
         <motion.div
           animate={{ scale: timerSec <= 5 ? [1, 1.02, 1] : 1 }}
-          transition={{ duration: 0.6, repeat: timerSec <= 5 ? Infinity : 0 }}
-          className="rounded-2xl bg-[#340E1A] border-2 border-[#E63956] p-3 flex items-center justify-between gap-2 shrink-0"
+          transition={{ duration: 0.5, repeat: timerSec <= 5 ? Infinity : 0 }}
+          className="game-panel rounded-2xl bg-[#F04E5E] text-white p-3 flex items-center justify-between gap-2 shrink-0"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-[#E63956]/25 text-[#FF4D6D] flex items-center justify-center shrink-0">
-              <Siren className="w-5 h-5 animate-pulse" />
+            <span className="w-10 h-10 rounded-xl bg-[#FFD166] text-[#2D241E] border-2 border-[#4A2C18] flex items-center justify-center shrink-0">
+              <Siren className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#FFB3C1] block">
-                Final Tribunal &bull; 20 Seconds
+              <span className="text-[9px] font-mono uppercase tracking-wider block text-[#FFE082]">
+                Final Vote &bull; 20 Seconds
               </span>
-              <h1 className="font-display font-bold text-lg text-white leading-tight truncate">
-                Unmask the Impostors
+              <h1 className="font-display font-bold text-lg leading-tight truncate">
+                Unmask the Impostors!
               </h1>
             </div>
           </div>
 
-          <div className="rounded-xl bg-black/50 border border-[#E63956] px-3 py-1.5 text-center shrink-0">
-            <span className="font-mono font-extrabold text-xl text-white inline-flex items-center gap-1 leading-none">
-              <Clock className="w-4 h-4 text-[#FF4D6D]" /> {timerSec}s
+          <div className="rounded-xl bg-white text-[#2D241E] border-2 border-[#4A2C18] px-3 py-1.5 shrink-0">
+            <span className="font-mono font-extrabold text-xl inline-flex items-center gap-1 leading-none">
+              <Clock className="w-4 h-4 text-[#F04E5E]" /> {timerSec}s
             </span>
           </div>
         </motion.div>
 
-        {/* Progress Bar */}
-        <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden shrink-0">
+        <div className="h-2.5 w-full rounded-full bg-[#FFFCF4] border-2 border-[#4A2C18] overflow-hidden shrink-0">
           <div
-            className="h-full bg-[#E63956] transition-all duration-300"
+            className="h-full bg-[#F04E5E] transition-all duration-300"
             style={{ width: `${(timerSec / TRIBUNAL_DURATION_SEC) * 100}%` }}
           />
         </div>
 
-        <div className="flex items-center justify-between text-[10px] font-mono uppercase text-[#FFD6DF] px-1 shrink-0">
-          <span>Pick up to 2 suspects</span>
-          <span className="font-bold">{selectedIds.length} / 2 SELECTED</span>
-        </div>
-
-        {/* Suspects Grid with Mini-Me Avatars */}
-        <div className="flex-1 min-h-0 overflow-y-auto noir-scroll pr-0.5">
+        <div className="flex-1 min-h-0 overflow-y-auto game-scroll pr-0.5">
           <div className="grid grid-cols-2 gap-2">
             {state.tribunalCandidates.map((cand) => {
               const picked = selectedIds.includes(cand.player_id);
-              const av = buildAvatarFromSeed(cand.codename, cand.outfit_tag);
               return (
                 <motion.button
                   key={cand.player_id}
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   onClick={() => toggleCandidate(cand.player_id)}
-                  className={`rounded-2xl p-2.5 border text-left flex items-center gap-2 transition-all ${
-                    picked
-                      ? 'bg-[#E63956]/28 border-[#FF4D6D] shadow-[0_0_16px_rgba(230,57,86,0.3)]'
-                      : 'bg-[#1D1520]/85 border-white/12 hover:border-[#F4A261]/60'
+                  className={`rounded-2xl p-2.5 border-[2.5px] text-left flex items-center gap-2 transition-all ${
+                    picked ? 'bg-[#FFD166] border-[#4A2C18] shadow-toy-sm' : 'bg-[#FFFCF4] border-[#C9A87C]'
                   }`}
                 >
-                  <AgentAvatar config={av} size={38} mood={picked ? 'suspicious' : 'calm'} />
+                  <AgentAvatar config={buildAvatarFromSeed(cand.codename, cand.outfit_tag)} size={38} mood={picked ? 'suspicious' : 'calm'} />
                   <div className="flex-1 min-w-0">
-                    <p className="font-display font-bold text-xs text-white truncate">{cand.codename}</p>
-                    <p className="text-[9px] font-mono text-[#D2BFC6] line-clamp-2 leading-tight">{cand.outfit_tag}</p>
+                    <p className="font-display font-bold text-xs text-[#2D241E] truncate">{cand.codename}</p>
+                    <p className="text-[9px] font-bold text-[#6E5542] line-clamp-2 leading-tight">{cand.outfit_tag}</p>
                   </div>
                   {picked && (
-                    <span className="w-5 h-5 rounded-full bg-[#E63956] text-white flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-full bg-[#F04E5E] text-white flex items-center justify-center shrink-0">
                       <Check className="w-3 h-3" />
                     </span>
                   )}
@@ -160,10 +144,10 @@ export const FinalVotePage: React.FC = () => {
           type="button"
           disabled={selectedIds.length === 0 || submitting}
           onClick={() => void lockVote(selectedIds)}
-          className="w-full py-3.5 rounded-2xl bg-[#E63956] hover:bg-[#F24464] disabled:opacity-45 text-white font-display font-bold text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0"
+          className="game-btn w-full py-3.5 rounded-2xl bg-[#52C44D] text-white text-sm uppercase inline-flex items-center justify-center gap-2 disabled:opacity-45 shrink-0"
         >
           <Vote className="w-4 h-4" />
-          {submitting ? 'Shattering Masks...' : 'Lock Vote & Reveal'}
+          {submitting ? 'Opening Reveal Stage...' : `Lock Vote (${selectedIds.length}/2)`}
         </button>
       </div>
     </FestiveShell>

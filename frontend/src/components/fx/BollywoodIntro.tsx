@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Sparkles, Volume2 } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { soundEngine } from '../../services/soundEngine';
 import type { ThemeSpec } from '../../types/ui';
 
@@ -11,14 +11,10 @@ interface BollywoodIntroProps {
   onComplete: () => void;
 }
 
-/**
- * Bollywood mystery-thriller movie opening sequence after registration/QR entry.
- * Plays procedural suspenseful audio (with user gesture unlock + mute) and transitions cleanly to the lobby.
- */
+/** Sunlit warm festival cinema entrance — dramatic, playful, joyful! */
 export const BollywoodIntro: React.FC<BollywoodIntroProps> = ({
   codename,
   eventLabel,
-  theme,
   onComplete,
 }) => {
   const [beat, setBeat] = useState(0);
@@ -29,8 +25,8 @@ export const BollywoodIntro: React.FC<BollywoodIntroProps> = ({
 
     const t1 = window.setTimeout(() => setBeat(1), 650);
     const t2 = window.setTimeout(() => setBeat(2), 1850);
-    const t3 = window.setTimeout(() => setBeat(3), 3150);
-    const tEnd = window.setTimeout(() => onComplete(), 5400);
+    const t3 = window.setTimeout(() => setBeat(3), 3050);
+    const tEnd = window.setTimeout(() => onComplete(), 5000);
 
     return () => {
       window.clearTimeout(t1);
@@ -44,146 +40,85 @@ export const BollywoodIntro: React.FC<BollywoodIntroProps> = ({
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.55 } }}
-      className="fixed inset-0 z-[80] h-[100dvh] w-screen overflow-hidden flex flex-col items-center justify-center px-6 text-center select-none"
+      exit={{ opacity: 0, transition: { duration: 0.45 } }}
+      className="fixed inset-0 z-[80] h-[100dvh] w-screen flex flex-col items-center justify-center px-6 text-center select-none overflow-hidden"
       style={{
-        background: `radial-gradient(circle at 50% 42%, ${theme.secondary}33 0%, ${theme.bgBase} 52%, #05070D 100%)`,
+        background: 'linear-gradient(180deg, #FFD166 0%, #FF9A3C 52%, #FF6B5A 100%)',
       }}
     >
-      {/* Sweeping warm cinema spotlight */}
-      <motion.div
-        animate={{ x: ['-22%', '22%', '0%'], scale: [0.9, 1.15, 1] }}
-        transition={{ duration: 5.2, ease: 'easeInOut' }}
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: `conic-gradient(from 180deg at 50% 0%, transparent 0deg, ${theme.accent}22 25deg, transparent 58deg)`,
-        }}
-      />
-
-      {/* Film letterbox bars */}
-      <motion.div
-        initial={{ height: '14vh' }}
-        animate={{ height: '8vh' }}
-        transition={{ duration: 1.4, ease: 'easeOut' }}
-        className="absolute top-0 inset-x-0 bg-black/90 pointer-events-none"
-      />
-      <motion.div
-        initial={{ height: '14vh' }}
-        animate={{ height: '8vh' }}
-        transition={{ duration: 1.4, ease: 'easeOut' }}
-        className="absolute bottom-0 inset-x-0 bg-black/90 pointer-events-none"
-      />
-
-      {/* Skip control */}
       <button
         type="button"
         onClick={onComplete}
-        className="absolute top-[10vh] right-5 z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/25 text-[#FAF3E7] font-mono text-[11px] font-bold uppercase tracking-wider hover:bg-white/20 transition-colors"
+        className="game-btn absolute top-5 right-5 z-20 px-4 py-1.5 rounded-full bg-[#FFFCF4] text-[#2D241E] text-xs uppercase inline-flex items-center gap-1"
       >
         Skip <ArrowRight className="w-3.5 h-3.5" />
       </button>
 
-      {/* Sound indicator */}
-      <div className="absolute top-[10vh] left-5 z-20 inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-[#E9C46A]">
-        <Volume2 className="w-3.5 h-3.5 animate-pulse" /> Cinema Audio
-      </div>
-
-      {/* Main dynamic title sequence */}
-      <div className="relative z-10 max-w-md space-y-5">
+      <div className="relative z-10 max-w-md space-y-4">
         <AnimatePresence mode="wait">
           {beat === 0 && (
             <motion.p
               key="b0"
-              initial={{ opacity: 0, letterSpacing: '0.4em' }}
-              animate={{ opacity: 1, letterSpacing: '0.26em' }}
-              exit={{ opacity: 0, y: -14 }}
-              transition={{ duration: 0.6 }}
-              className="font-mono text-xs uppercase text-[#F4A261]"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              className="font-display font-bold text-lg text-[#4A2C18] uppercase tracking-widest"
             >
               {eventLabel}
             </motion.p>
           )}
-
           {beat === 1 && (
-            <motion.div
+            <motion.h2
               key="b1"
-              initial={{ opacity: 0, scale: 1.12, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ duration: 0.7 }}
-              className="space-y-2"
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="game-title-stroke text-4xl sm:text-5xl text-[#FFF8E6]"
             >
-              <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-[#C5BBA8]">
-                A Live Social Mystery Starring
-              </p>
-              <h2 className="font-display font-bold text-3xl sm:text-4xl text-[#FFF8EB]">
-                Agent <span style={{ color: theme.primary }}>{codename}</span>
-              </h2>
-            </motion.div>
+              Starring <span className="text-[#FFD166]">{codename}!</span>
+            </motion.h2>
           )}
-
           {beat === 2 && (
-            <motion.div
+            <motion.p
               key="b2"
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -18 }}
-              transition={{ duration: 0.6 }}
-              className="space-y-2"
+              exit={{ opacity: 0 }}
+              className="font-display font-bold text-2xl sm:text-3xl text-[#2D241E] leading-snug"
             >
-              <p className="font-display font-semibold text-xl sm:text-2xl text-[#FFF8EB] leading-snug">
-                Every stranger in this room holds a clue.
-              </p>
-              <p className="font-mono text-xs sm:text-sm text-[#E63956] tracking-wide">
-                Someone right here is wearing a hidden mask.
-              </p>
-            </motion.div>
+              Every island holds a secret.
+              <br />
+              Someone here wears a hidden mask!
+            </motion.p>
           )}
-
           {beat >= 3 && (
             <motion.div
               key="b3"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 18 }}
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 220, damping: 16 }}
               className="space-y-3"
             >
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E9C46A]/15 border border-[#E9C46A]/60 text-[#E9C46A] font-mono text-[10px] font-bold uppercase tracking-[0.24em]">
-                <Sparkles className="w-3 h-3" /> Opening Scene
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFCF4] border-2 border-[#4A2C18] text-xs font-display font-bold">
+                <Sparkles className="w-3.5 h-3.5 text-[#FF6B5A]" /> Welcome To The Adventure
               </span>
-              <h1
-                className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight leading-[1.05]"
-                style={{
-                  color: '#FFF8EB',
-                  textShadow: `0 6px 32px ${theme.secondary}66, 0 2px 18px ${theme.primary}55`,
-                }}
-              >
+              <h1 className="game-title-stroke text-4xl sm:text-6xl text-[#FFF8E6] leading-tight">
                 WELCOME TO
                 <br />
-                <span style={{ color: theme.primary }}>PAIR</span>{' '}
-                <span style={{ color: theme.danger }}>AFFAIR</span>
+                PAIR AFFAIR!
               </h1>
-              <p className="font-mono text-[11px] uppercase tracking-[0.26em] text-[#D4CBB8]">
-                Where Unexpected Pairs Happen.
-              </p>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Bottom progress bar */}
-      <div className="absolute bottom-[10vh] left-8 right-8 max-w-sm mx-auto">
-        <div className="h-[2px] w-full bg-white/15 rounded-full overflow-hidden">
-          <motion.div
-            initial={{ width: '0%' }}
-            animate={{ width: '100%' }}
-            transition={{ duration: 5.4, ease: 'linear' }}
-            className="h-full"
-            style={{
-              background: `linear-gradient(90deg, ${theme.primary}, ${theme.accent}, ${theme.danger})`,
-            }}
-          />
-        </div>
+      <div className="absolute bottom-8 inset-x-8 max-w-sm mx-auto h-3 rounded-full bg-[#FFFCF4]/50 border-2 border-[#4A2C18] overflow-hidden">
+        <motion.div
+          initial={{ width: '0%' }}
+          animate={{ width: '100%' }}
+          transition={{ duration: 5, ease: 'linear' }}
+          className="h-full bg-[#52C44D]"
+        />
       </div>
     </motion.div>
   );

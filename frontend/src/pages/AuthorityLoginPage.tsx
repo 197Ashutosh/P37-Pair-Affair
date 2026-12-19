@@ -1,26 +1,19 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Lock, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { ArrowRight, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { FestiveShell } from '../components/layout/FestiveShell';
 import { useToast } from '../components/ui/ToastProvider';
 import { useGame } from '../context/GameContext';
-import { getTheme } from '../data/themes';
 import { useMockMode } from '../hooks/useMockMode';
 import { api } from '../services/api';
 
-/**
- * Separate Authority Registration & Login Gate.
- * SECURITY: Access code is NEVER embedded or checked inside frontend code.
- * Live verification runs strictly through server endpoint POST /authority/login.
- */
 export const AuthorityLoginPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
   const roomCode = code.toUpperCase();
   const navigate = useNavigate();
-  const { state, setAuthoritySession } = useGame();
+  const { setAuthoritySession } = useGame();
   const { mockMode } = useMockMode();
   const { notify } = useToast();
-  const theme = getTheme(state.themeId);
 
   const [authorityName, setAuthorityName] = useState('');
   const [targetRoom, setTargetRoom] = useState(roomCode);
@@ -42,12 +35,7 @@ export const AuthorityLoginPage: React.FC = () => {
         mode: res.mode,
         loggedInAt: Date.now(),
       });
-      notify(
-        res.mode === 'demo-preview'
-          ? 'Authority preview unlocked (Mock Mode)'
-          : `Authority verified: ${res.authority_name}`,
-        { tone: 'info', durationMs: 6000 }
-      );
+      notify(`Welcome, ${res.authority_name}!`, { tone: 'info' });
       navigate(`/host/${targetRoom.trim().toUpperCase() || 'WINTER'}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Authority login failed.';
@@ -60,35 +48,26 @@ export const AuthorityLoginPage: React.FC = () => {
 
   return (
     <FestiveShell scene="warroom" showNav={false} scrollMode="page">
-      <div className="space-y-4 py-4">
-        <section
-          className="rounded-[28px] p-5 space-y-4"
-          style={{ backgroundColor: theme.surface, border: `1px solid ${theme.accent}66` }}
-        >
+      <div className="py-5">
+        <section className="game-panel rounded-[30px] p-5 space-y-4">
           <div className="flex items-center gap-3">
-            <span className="w-11 h-11 rounded-2xl bg-[#E9C46A]/20 border border-[#E9C46A]/55 text-[#E9C46A] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-6 h-6" />
+            <span className="w-12 h-12 rounded-2xl bg-[#FFD166] border-2 border-[#4A2C18] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-6 h-6 text-[#4A2C18]" />
             </span>
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E9C46A] block">
-                Command Center Gate
+              <span className="font-mono text-[10px] font-bold uppercase text-[#FF9A3C]">
+                Organizer Gate
               </span>
-              <h1 className="font-display font-bold text-xl text-[#FFF8EB]">
-                Authority Access
-              </h1>
+              <h1 className="font-display font-bold text-2xl">Host &amp; Authority Login</h1>
             </div>
           </div>
 
-          <p className="text-xs leading-relaxed text-[#C5BBA8]">
-            Dedicated login for event organizers &amp; moderators to monitor live matchmaking, spot anomalies, inspect authorized player state, and revoke participants.
-          </p>
-
-          <div className="rounded-xl bg-black/35 border border-white/10 p-3 flex items-start gap-2 text-[11px] font-mono text-[#C5BBA8]">
-            <Lock className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
+          <div className="rounded-2xl bg-[#E8FAF2] border-2 border-[#1FAF73] p-3 text-xs font-bold text-[#157850] flex items-start gap-2">
+            <Lock className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               {mockMode
-                ? 'Mock Mode active: preview login works locally; live production validates the authority code on FastAPI (POST /authority/login).'
-                : 'Your authority access code is validated exclusively server-side and never stored in browser code.'}
+                ? 'Mock Mode preview: enter any 4+ character code locally. Production checks POST /authority/login server-side.'
+                : 'Validated strictly on the backend server — never stored in frontend code.'}
             </span>
           </div>
 
@@ -98,40 +77,38 @@ export const AuthorityLoginPage: React.FC = () => {
               required
               value={authorityName}
               onChange={(e) => setAuthorityName(e.target.value)}
-              placeholder="Authority Name"
-              className="w-full rounded-xl bg-black/40 border border-white/20 px-3.5 py-2.5 text-xs text-[#FFF8EB]"
+              placeholder="Your Organizer Name"
+              className="game-input w-full rounded-2xl px-4 py-2.5 text-sm"
             />
             <input
               type="text"
               required
               value={targetRoom}
               onChange={(e) => setTargetRoom(e.target.value.toUpperCase())}
-              placeholder="Room Code (e.g. WINTER)"
-              className="w-full rounded-xl bg-black/40 border border-white/20 px-3.5 py-2.5 font-mono font-bold text-xs uppercase tracking-widest text-[#FFF8EB]"
+              placeholder="Room Code (WINTER)"
+              className="game-input w-full rounded-2xl px-4 py-2.5 font-mono uppercase tracking-widest text-sm"
             />
             <input
               type="password"
               required
               value={accessCode}
               onChange={(e) => setAccessCode(e.target.value)}
-              placeholder="Server-issued Authority Access Code"
-              className="w-full rounded-xl bg-black/40 border border-white/20 px-3.5 py-2.5 font-mono text-xs text-[#FFF8EB]"
+              placeholder="Authority Access Code"
+              className="game-input w-full rounded-2xl px-4 py-2.5 font-mono text-sm"
             />
 
             {error && (
-              <div className="rounded-xl bg-[#E63956]/20 border border-[#E63956]/60 p-3 text-[11px] font-mono text-[#FFD6DF] flex items-start gap-2">
-                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
+              <div className="rounded-2xl bg-[#FFF0F1] border-2 border-[#F04E5E] p-3 text-xs font-bold text-[#B91C1C] flex items-start gap-2">
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" /> <span>{error}</span>
               </div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl font-display font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 disabled:opacity-50"
-              style={{ backgroundColor: theme.accent, color: '#0E1726' }}
+              className="game-btn w-full py-3.5 rounded-2xl bg-[#FFD166] text-base uppercase inline-flex items-center justify-center gap-2"
             >
-              {loading ? 'Verifying...' : 'Authenticate & Open War-Room'} <ArrowRight className="w-4 h-4" />
+              {loading ? 'Checking...' : 'Open Island Control Center'} <ArrowRight className="w-5 h-5" />
             </button>
           </form>
         </section>

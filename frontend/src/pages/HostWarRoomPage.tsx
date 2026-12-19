@@ -7,8 +7,6 @@ import {
   Eye,
   EyeOff,
   LogOut,
-  Map,
-  Network,
   Play,
   RefreshCw,
   ShieldAlert,
@@ -17,11 +15,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { AgentAvatar, buildAvatarFromSeed } from '../components/avatar/AgentAvatar';
-import { SocialHQMap } from '../components/hq/SocialHQMap';
 import { FestiveShell } from '../components/layout/FestiveShell';
 import { useToast } from '../components/ui/ToastProvider';
 import { useGame } from '../context/GameContext';
-import { getTheme } from '../data/themes';
 import { useMockMode } from '../hooks/useMockMode';
 import { api } from '../services/api';
 import { mockStore } from '../services/mockStore';
@@ -43,10 +39,9 @@ export const HostWarRoomPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
   const roomCode = code.toUpperCase();
   const navigate = useNavigate();
-  const { state, authoritySession, setAuthoritySession, setRoomMeta } = useGame();
+  const { authoritySession, setAuthoritySession, setRoomMeta } = useGame();
   const { mockMode } = useMockMode();
   const { notify } = useToast();
-  const theme = getTheme(state.themeId);
 
   const [graphData, setGraphData] = useState<HostGraphResponse>({
     nodes: [],
@@ -55,7 +50,6 @@ export const HostWarRoomPage: React.FC = () => {
     logs: [],
   });
   const [hostXray, setHostXray] = useState(true);
-  const [mapMode, setMapMode] = useState<'graph' | 'hq'>('graph');
   const [selectedNode, setSelectedNode] = useState<HostGraphNode | null>(null);
   const [cedarAlert, setCedarAlert] = useState<CedarTestResponse | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -64,18 +58,11 @@ export const HostWarRoomPage: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fgRef = useRef<ForceGraphMethods | undefined>(undefined);
   const lastSignatureRef = useRef<string>('');
-  const prevHealedCountRef = useRef<number>(0);
   const [dims, setDims] = useState({ width: 760, height: 500 });
 
   const fetchGraph = useCallback(async () => {
     try {
       const data = await api.getHostGraph(roomCode);
-      const healedNow = data.edges.filter((e) => e.status === 'HEALED').length;
-      if (healedNow > prevHealedCountRef.current) {
-        setHealFlashKey((k) => k + 1);
-      }
-      prevHealedCountRef.current = healedNow;
-
       const sig = JSON.stringify({
         n: data.nodes.map((n) => `${n.id}:${n.role}:${n.status}`),
         e: data.edges.map((e) => `${e.source}-${e.target}:${e.status}`),
@@ -87,7 +74,7 @@ export const HostWarRoomPage: React.FC = () => {
         setGraphData(data);
       }
     } catch {
-      // Keep last known snapshot
+      // keep last snapshot
     }
   }, [roomCode]);
 
@@ -112,7 +99,7 @@ export const HostWarRoomPage: React.FC = () => {
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [mapMode]);
+  }, []);
 
   const fgData = useMemo(
     () => ({
@@ -138,24 +125,18 @@ export const HostWarRoomPage: React.FC = () => {
       await fn();
       await fetchGraph();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Action failed.', {
-        tone: 'error',
-        persistent: true,
-      });
+      notify(err instanceof Error ? err.message : 'Action failed.', { tone: 'error', persistent: true });
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleRevokePlayer = (node: HostGraphNode) =>
+  const handleRevoke = (node: HostGraphNode) =>
     runAction(`revoke-${node.id}`, async () => {
       await api.dropPlayer(roomCode, node.id);
       setHealFlashKey((k) => k + 1);
       setSelectedNode(null);
-      notify(`Revoked ${node.codename} — Auto-Heal triggered!`, {
-        subtext: 'Affected partner automatically re-wired.',
-        tone: 'heal',
-      });
+      notify(`Revoked ${node.codename} & Auto-Healed!`, { tone: 'heal' });
     });
 
   const activeCount = graphData.nodes.filter((n) => n.status === 'ACTIVE').length;
@@ -165,56 +146,35 @@ export const HostWarRoomPage: React.FC = () => {
   const pairedPct =
     activeCount > 1 ? Math.min(100, Math.round(((graphData.edges.length * 2) / activeCount) * 100)) : 0;
 
-  // Anomalies list
-  const anomalies: string[] = [];
-  if (droppedCount > 0) anomalies.push(`${droppedCount} revoked/dropped player(s) auto-healed`);
-  if (graphData.logs.some((l) => l.includes('CEDAR') && l.includes('DENY')))
-    anomalies.push('AWS Cedar blocked a PII leak attempt');
-  if (graphData.logs.some((l) => l.includes('SIGNAL JAM') || l.includes('SABOTAGE')))
-    anomalies.push('Impostor Signal Jam event recorded');
-
   return (
     <FestiveShell scene="warroom" showNav={false} wide>
       <div className="space-y-3">
-        {/* Tactical Command Header */}
-        <div
-          className="rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-          style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-        >
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded bg-[#E9C46A]/20 text-[#FDE68A] font-mono text-[10px] font-bold uppercase">
-                Authority War-Room // {roomCode}
+        <div className="game-panel rounded-3xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap mb-1">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FFD166] border-2 border-[#4A2C18] font-mono text-[10px] font-bold">
+                HOST MAP &bull; {roomCode}
               </span>
-              <span className="px-2 py-0.5 rounded bg-[#4CC9D6]/15 text-[#B8F2FA] font-mono text-[10px] font-bold">
-                {activeCount} Active &bull; {pairedPct}% Coverage
+              <span className="px-2.5 py-0.5 rounded-full bg-[#52C44D] text-white border-2 border-[#4A2C18] font-mono text-[10px] font-bold">
+                {activeCount} Active &bull; {pairedPct}% Paired
               </span>
               {healedEdges > 0 && (
-                <span className="px-2 py-0.5 rounded bg-[#F4A261]/20 text-[#FDE68A] font-mono text-[10px] font-bold inline-flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FF9A3C] border-2 border-[#4A2C18] font-mono text-[10px] font-bold inline-flex items-center gap-1">
                   <Zap className="w-3 h-3" /> {healedEdges} Healed
                 </span>
               )}
             </div>
             <h1 className="font-display font-bold text-xl sm:text-2xl">
-              Live Tactical Command Center
-              {authoritySession?.authorityName ? ` — ${authoritySession.authorityName}` : ''}
+              Festival Control Center {authoritySession?.authorityName ? `— ${authoritySession.authorityName}` : ''}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setMapMode((m) => (m === 'graph' ? 'hq' : 'graph'))}
-              className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-display font-bold inline-flex items-center gap-1.5"
-            >
-              {mapMode === 'graph' ? <Map className="w-3.5 h-3.5" /> : <Network className="w-3.5 h-3.5" />}
-              {mapMode === 'graph' ? '2.5D HQ View' : 'Graph View'}
-            </button>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setHostXray((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-display font-bold inline-flex items-center gap-1.5 border ${
-                hostXray ? 'bg-[#E63956] border-[#FF6B8A] text-white' : 'bg-white/10 border-white/15 text-white'
+              className={`game-btn px-3 py-1.5 rounded-xl text-xs uppercase inline-flex items-center gap-1.5 ${
+                hostXray ? 'bg-[#F04E5E] text-white' : 'bg-white'
               }`}
             >
               {hostXray ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -223,7 +183,7 @@ export const HostWarRoomPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void fetchGraph()}
-              className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-display font-bold inline-flex items-center gap-1"
+              className="game-btn px-3 py-1.5 rounded-xl bg-[#2EC4C6] text-xs uppercase inline-flex items-center gap-1"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Sync
             </button>
@@ -233,142 +193,98 @@ export const HostWarRoomPage: React.FC = () => {
                 setAuthoritySession(null);
                 navigate(`/authority/${roomCode}`);
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs font-mono text-[#C5BBA8] inline-flex items-center gap-1"
-              title="Lock Authority Console"
+              className="game-btn px-2.5 py-1.5 rounded-xl bg-[#FFF3D4]"
+              aria-label="Log out"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Split Layout: Live Graph/HQ Left + Controls/Anomalies/Logs Right */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          {/* Bright Turquoise Archipelago Graph Canvas */}
           <div className="lg:col-span-7 xl:col-span-8">
-            <div
-              className="relative min-h-[440px] lg:min-h-[560px] rounded-3xl overflow-hidden flex flex-col"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
+            <div className="relative min-h-[450px] lg:min-h-[550px] game-panel rounded-3xl overflow-hidden flex flex-col">
               {healFlashKey > 0 && (
                 <div
                   key={healFlashKey}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-20 animate-heal-flash"
-                  style={{
-                    background: 'radial-gradient(circle, rgba(233,196,106,0.4), transparent 70%)',
-                  }}
+                  className="pointer-events-none absolute inset-0 z-20 animate-heal-flash bg-[#FFD166]/45"
                 />
               )}
 
-              <div className="px-4 py-2 bg-black/40 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase">
-                <div className="flex flex-wrap gap-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#4CC9D6]" /> Agent
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#E63956]" /> Impostor ({hostXray ? impostorCount : 'Masked'})
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-4 h-0.5 bg-[#34D399]" /> Handshaked
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-4 h-0.5 bg-[#E9C46A]" /> Auto-Healed
-                  </span>
-                </div>
-                <span className="text-[#C5BBA8]">Click any node to inspect or revoke</span>
+              <div className="px-4 py-2 bg-[#FFF3D4] border-b-2 border-[#593822] flex flex-wrap gap-3 text-[11px] font-display font-bold">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-full bg-[#1FAF73] border border-[#4A2C18]" /> Field Agent
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-full bg-[#F04E5E] border border-[#4A2C18]" /> Impostor ({hostXray ? impostorCount : '?'})
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-4 h-1 bg-[#52C44D] rounded" /> Paired
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-4 h-1 bg-[#FF9A3C] rounded" /> Auto-Healed
+                </span>
               </div>
 
-              {mapMode === 'hq' ? (
-                <div className="p-4 flex-1 flex items-center">
-                  <SocialHQMap
-                    players={graphData.nodes}
-                    edges={graphData.edges}
-                    theme={theme}
-                    showImpostors={hostXray}
-                    onSelectPlayer={(p) => {
-                      const found = graphData.nodes.find((n) => n.id === p.id);
-                      if (found) setSelectedNode(found);
-                    }}
-                  />
-                </div>
-              ) : (
-                <div ref={containerRef} className="relative flex-1 w-full bg-[#0C121D]">
-                  <ForceGraph2D
-                    ref={fgRef}
-                    width={dims.width}
-                    height={dims.height}
-                    graphData={fgData}
-                    backgroundColor="#0C121D"
-                    nodeRelSize={7}
-                    cooldownTicks={100}
-                    onEngineStop={() => fgRef.current?.zoomToFit(320, 56)}
-                    onNodeClick={(node) => setSelectedNode(node as GraphNodeObj)}
-                    linkWidth={(link) => {
-                      const l = link as GraphLinkObj;
-                      return l.status === 'HEALED' ? 3.5 : l.status === 'HANDSHAKED' ? 2.6 : 1.6;
-                    }}
-                    linkColor={(link) => {
-                      const l = link as GraphLinkObj;
-                      if (l.status === 'HEALED') return '#E9C46A';
-                      if (l.status === 'HANDSHAKED') return '#34D399';
-                      return 'rgba(76, 201, 214, 0.52)';
-                    }}
-                    linkDirectionalParticles={(link) => ((link as GraphLinkObj).status === 'HEALED' ? 5 : 2)}
-                    linkDirectionalParticleColor={(link) =>
-                      (link as GraphLinkObj).status === 'HEALED' ? '#FDE68A' : '#4CC9D6'
-                    }
-                    nodeCanvasObject={(node, ctx, globalScale) => {
-                      const n = node as GraphNodeObj;
-                      if (n.x === undefined || n.y === undefined) return;
-                      const isDropped = n.status === 'DROPPED';
-                      const isImp = hostXray && n.role === 'IMPOSTOR';
-                      const pulse = Math.sin(Date.now() / 260) * 2.5;
+              <div ref={containerRef} className="relative flex-1 w-full bg-[#E8F9FA]">
+                <ForceGraph2D
+                  ref={fgRef}
+                  width={dims.width}
+                  height={dims.height}
+                  graphData={fgData}
+                  backgroundColor="#E8F9FA"
+                  nodeRelSize={7}
+                  cooldownTicks={100}
+                  onEngineStop={() => fgRef.current?.zoomToFit(320, 56)}
+                  onNodeClick={(node) => setSelectedNode(node as GraphNodeObj)}
+                  linkWidth={(link) => ((link as GraphLinkObj).status === 'HEALED' ? 4 : 2.5)}
+                  linkColor={(link) => {
+                    const l = link as GraphLinkObj;
+                    if (l.status === 'HEALED') return '#FF9A3C';
+                    if (l.status === 'HANDSHAKED') return '#52C44D';
+                    return '#2EC4C6';
+                  }}
+                  linkDirectionalParticles={3}
+                  linkDirectionalParticleColor={(link) =>
+                    (link as GraphLinkObj).status === 'HEALED' ? '#F04E5E' : '#1FAF73'
+                  }
+                  nodeCanvasObject={(node, ctx, globalScale) => {
+                    const n = node as GraphNodeObj;
+                    if (n.x === undefined || n.y === undefined) return;
+                    const isDropped = n.status === 'DROPPED';
+                    const isImp = hostXray && n.role === 'IMPOSTOR';
+                    ctx.beginPath();
+                    ctx.arc(n.x, n.y, isImp ? 10 : 8.5, 0, 2 * Math.PI);
+                    ctx.fillStyle = isDropped ? '#CBD5E1' : isImp ? '#F04E5E' : '#1FAF73';
+                    ctx.fill();
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = '#4A2C18';
+                    ctx.stroke();
 
-                      if (!isDropped) {
-                        ctx.beginPath();
-                        ctx.arc(n.x, n.y, (isImp ? 11 + pulse : 10), 0, 2 * Math.PI);
-                        ctx.fillStyle = isImp ? 'rgba(230,57,86,0.28)' : 'rgba(76,201,214,0.16)';
-                        ctx.fill();
-                      }
+                    const fs = Math.max(10, 11 / Math.sqrt(globalScale));
+                    ctx.font = `700 ${fs}px "Fredoka", sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillStyle = isDropped ? '#64748B' : '#2D241E';
+                    ctx.fillText(n.codename, n.x, n.y + 12);
+                  }}
+                />
+              </div>
 
-                      ctx.beginPath();
-                      ctx.arc(n.x, n.y, isImp ? 8.5 : 7.5, 0, 2 * Math.PI);
-                      ctx.fillStyle = isDropped ? '#334155' : isImp ? '#E63956' : '#4CC9D6';
-                      ctx.fill();
-                      ctx.lineWidth = 1.6;
-                      ctx.strokeStyle = isDropped ? '#64748B' : '#FFF8EB';
-                      ctx.stroke();
-
-                      const fontSize = Math.max(9.5, 11 / Math.sqrt(globalScale));
-                      ctx.font = `600 ${fontSize}px "Space Grotesk", sans-serif`;
-                      ctx.textAlign = 'center';
-                      ctx.textBaseline = 'top';
-                      ctx.fillStyle = isDropped ? '#64748B' : '#F8F1E5';
-                      ctx.fillText(n.codename, n.x, n.y + 11);
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* Selected Player Inspector + Revoke Action */}
               {selectedNode && (
-                <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-sm rounded-2xl bg-[#1A2130]/95 border border-[#E9C46A]/65 p-3 shadow-2xl flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-sm game-panel-warm rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
                     <AgentAvatar
                       config={buildAvatarFromSeed(selectedNode.codename, selectedNode.outfit_tag)}
-                      size={44}
+                      size={42}
                       isImpostor={hostXray && selectedNode.role === 'IMPOSTOR'}
                     />
                     <div className="min-w-0">
-                      <p className="font-display font-bold text-sm truncate">
-                        {selectedNode.codename}
-                      </p>
-                      <p className="text-[10px] font-mono text-[#C5BBA8] truncate">
-                        {selectedNode.outfit_tag} &bull; {selectedNode.status}
-                      </p>
+                      <p className="font-display font-bold text-sm truncate">{selectedNode.codename}</p>
+                      <p className="text-[10px] font-mono text-[#6E5542] truncate">{selectedNode.outfit_tag}</p>
                       {hostXray && (
-                        <p className="text-[10px] font-mono font-bold text-[#F4A261]">
-                          ROLE: {selectedNode.role}
-                        </p>
+                        <p className="text-[10px] font-mono font-bold text-[#F04E5E]">{selectedNode.role}</p>
                       )}
                     </div>
                   </div>
@@ -376,8 +292,8 @@ export const HostWarRoomPage: React.FC = () => {
                     {selectedNode.status === 'ACTIVE' && (
                       <button
                         type="button"
-                        onClick={() => void handleRevokePlayer(selectedNode)}
-                        className="px-2.5 py-1 rounded-lg bg-[#E63956] text-white text-[10px] font-mono font-bold uppercase"
+                        onClick={() => void handleRevoke(selectedNode)}
+                        className="game-btn px-2.5 py-1 rounded-lg bg-[#F04E5E] text-white text-[10px] uppercase"
                       >
                         Revoke
                       </button>
@@ -385,7 +301,7 @@ export const HostWarRoomPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedNode(null)}
-                      className="px-2.5 py-1 rounded-lg bg-white/10 text-[10px] font-mono"
+                      className="game-btn px-2.5 py-1 rounded-lg bg-white text-[10px]"
                     >
                       Close
                     </button>
@@ -395,26 +311,20 @@ export const HostWarRoomPage: React.FC = () => {
             </div>
           </div>
 
-          {/* RIGHT: Controls + Anomaly Alerts + Metrics + Ledger */}
           <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3">
-            {/* Live Controls (NO Seed Bots in Live Production!) */}
-            <section
-              className="rounded-3xl p-4 space-y-2"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <h2 className="font-mono font-bold text-xs uppercase tracking-[0.18em] text-[#F4A261] flex items-center gap-2">
-                <Activity className="w-4 h-4" /> Authority Game Controls
+            <section className="game-panel rounded-3xl p-4 space-y-2">
+              <h2 className="font-display font-bold text-base flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[#F04E5E]" /> Authority Controls
               </h2>
 
               <button
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => runAction('launch', async () => { await api.launchMission(roomCode); })}
-                className="w-full py-2.5 px-3 rounded-xl bg-[#4CC9D6] text-[#0E1726] font-display font-bold text-xs uppercase flex items-center gap-2"
+                className="game-btn w-full py-2.5 px-3 rounded-xl bg-[#52C44D] text-white text-xs uppercase flex items-center gap-2"
               >
                 <Play className="w-4 h-4" /> 1. Launch Matchmaking (Real Players)
               </button>
-
               <button
                 type="button"
                 disabled={busyAction !== null}
@@ -424,11 +334,10 @@ export const HostWarRoomPage: React.FC = () => {
                     setHealFlashKey((k) => k + 1);
                   })
                 }
-                className="w-full py-2.5 px-3 rounded-xl bg-[#E9C46A] text-[#0E1726] font-display font-bold text-xs uppercase flex items-center gap-2"
+                className="game-btn w-full py-2.5 px-3 rounded-xl bg-[#FFD166] text-xs uppercase flex items-center gap-2"
               >
-                <UserMinus className="w-4 h-4" /> 2. Trigger Auto-Heal Test
+                <UserMinus className="w-4 h-4" /> 2. Trigger Auto-Heal
               </button>
-
               <button
                 type="button"
                 disabled={busyAction !== null}
@@ -438,11 +347,10 @@ export const HostWarRoomPage: React.FC = () => {
                     setCedarAlert(res);
                   })
                 }
-                className="w-full py-2.5 px-3 rounded-xl bg-[#E63956] text-white font-display font-bold text-xs uppercase flex items-center gap-2"
+                className="game-btn w-full py-2.5 px-3 rounded-xl bg-[#F04E5E] text-white text-xs uppercase flex items-center gap-2"
               >
                 <ShieldAlert className="w-4 h-4" /> 3. Test Cedar PII Lock (DENY)
               </button>
-
               <button
                 type="button"
                 disabled={busyAction !== null}
@@ -452,79 +360,62 @@ export const HostWarRoomPage: React.FC = () => {
                     else await api.submitVote(roomCode, { voter_id: 'HOST_TRIGGER', accused_ids: [] });
                   })
                 }
-                className="w-full py-2.5 px-3 rounded-xl bg-white/10 border border-white/20 text-white font-display font-bold text-xs uppercase flex items-center gap-2"
+                className="game-btn w-full py-2.5 px-3 rounded-xl bg-[#FF9A3C] text-xs uppercase flex items-center gap-2"
               >
-                <Vote className="w-4 h-4 text-[#F4A261]" /> 4. Start 20s Final Tribunal
+                <Vote className="w-4 h-4" /> 4. Start 20s Final Vote
               </button>
             </section>
 
-            {/* Metrics */}
             <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-2xl p-2.5 bg-black/30 border border-white/10">
-                <p className="text-[9px] font-mono uppercase text-[#4CC9D6]">Solve</p>
-                <p className="font-mono font-bold text-lg">{graphData.metrics.solve_ms}ms</p>
+              <div className="game-panel rounded-2xl p-2.5 text-center">
+                <p className="text-[9px] font-mono font-bold uppercase text-[#1FAF73]">Solve</p>
+                <p className="font-display font-bold text-lg">{graphData.metrics.solve_ms}ms</p>
               </div>
-              <div className="rounded-2xl p-2.5 bg-black/30 border border-white/10">
-                <p className="text-[9px] font-mono uppercase text-[#E9C46A]">Heal</p>
-                <p className="font-mono font-bold text-lg">{graphData.metrics.heal_ms}ms</p>
+              <div className="game-panel rounded-2xl p-2.5 text-center">
+                <p className="text-[9px] font-mono font-bold uppercase text-[#FF9A3C]">Heal</p>
+                <p className="font-display font-bold text-lg">{graphData.metrics.heal_ms}ms</p>
               </div>
-              <div className="rounded-2xl p-2.5 bg-black/30 border border-white/10">
-                <p className="text-[9px] font-mono uppercase text-[#34D399]">Paired</p>
-                <p className="font-mono font-bold text-lg">{pairedPct}%</p>
+              <div className="game-panel rounded-2xl p-2.5 text-center">
+                <p className="text-[9px] font-mono font-bold uppercase text-[#2EC4C6]">Paired</p>
+                <p className="font-display font-bold text-lg">{pairedPct}%</p>
               </div>
             </div>
 
-            {/* Anomaly Detection Feed */}
-            {anomalies.length > 0 && (
-              <div className="rounded-2xl bg-[#2D141C] border border-[#E63956]/55 p-3 space-y-1.5">
-                <p className="font-mono text-[10px] font-bold uppercase text-[#FFB3C1] flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Anomaly Alerts
-                </p>
-                {anomalies.map((a, i) => (
-                  <p key={i} className="text-[11px] font-mono text-[#FFE4E6]">{a}</p>
-                ))}
+            {droppedCount > 0 && (
+              <div className="game-panel-warm rounded-2xl p-3 text-xs font-bold flex items-center gap-2 text-[#B45309]">
+                <AlertTriangle className="w-4 h-4 shrink-0" /> {droppedCount} revoked/dropped player(s) auto-healed.
               </div>
             )}
 
             {cedarAlert && (
-              <div className="rounded-2xl bg-[#34101B] border border-[#E63956] p-3 space-y-1">
-                <p className="font-mono text-[10px] font-bold text-[#FDE68A]">
-                  AWS CEDAR: {cedarAlert.decision} ({cedarAlert.policy_id})
-                </p>
-                <p className="text-[11px] font-mono text-[#FFE4E6]">{cedarAlert.reason}</p>
+              <div className="game-panel rounded-2xl bg-[#FFF0F1] p-3 text-xs">
+                <p className="font-mono font-bold text-[#F04E5E]">AWS CEDAR: {cedarAlert.decision}</p>
+                <p className="text-[#4A2C18] font-semibold mt-0.5">{cedarAlert.reason}</p>
               </div>
             )}
 
-            {/* Live AWS + Cedar Event Ledger */}
-            <section
-              className="flex-1 min-h-[180px] rounded-3xl p-3.5 flex flex-col"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
+            <section className="flex-1 min-h-[170px] game-panel rounded-3xl p-3.5 flex flex-col">
               <div className="flex items-center justify-between mb-2">
-                <span className="font-mono font-bold text-[10px] uppercase text-[#E9C46A]">
-                  Live AWS + Cedar Ledger
+                <span className="font-mono font-bold text-[10px] uppercase text-[#7A4B2A]">
+                  Live AWS + Cedar Log
                 </span>
-                <span className="text-[9px] font-mono text-[#4CC9D6]">ap-south-1</span>
+                <span className="text-[9px] font-mono text-[#1FAF73] font-bold">ap-south-1</span>
               </div>
-              <div className="flex-1 overflow-y-auto noir-scroll space-y-1.5 font-mono text-[10px] max-h-56 pr-1">
-                {graphData.logs.map((line, i) => {
-                  const isCedar = line.includes('CEDAR') || line.includes('DENY');
-                  const isHeal = line.includes('AUTO-HEAL');
-                  return (
-                    <div
-                      key={i}
-                      className={`px-2.5 py-1.5 rounded-lg border ${
-                        isCedar
-                          ? 'bg-[#E63956]/20 text-[#FFD6DF] border-[#E63956]/55'
-                          : isHeal
-                          ? 'bg-[#E9C46A]/20 text-[#FDE68A] border-[#E9C46A]/55'
-                          : 'bg-black/35 text-[#D4CBB8] border-white/10'
-                      }`}
-                    >
-                      {line}
-                    </div>
-                  );
-                })}
+              <div className="flex-1 overflow-y-auto game-scroll space-y-1.5 font-mono text-[10px] max-h-52 pr-1">
+                {graphData.logs.map((line, i) => (
+                  <div
+                    key={i}
+                    className={`px-2.5 py-1.5 rounded-lg border ${
+                      line.includes('DENY')
+                        ? 'bg-[#FFF0F1] text-[#B91C1C] border-[#F04E5E] font-bold'
+                        : line.includes('AUTO-HEAL')
+                        ? 'bg-[#FFF3D4] text-[#92400E] border-[#FF9A3C] font-bold'
+                        : 'bg-[#F8FAFC] text-[#334155] border-[#CBD5E1]'
+                    }`}
+                  >
+                    {line}
+                  </div>
+                ))}
               </div>
             </section>
           </div>

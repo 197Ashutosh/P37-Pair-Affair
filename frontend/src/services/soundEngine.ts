@@ -225,6 +225,30 @@ class SoundEngine {
   public playTap() {
     this.tone(520, 0.045, 'sine', 0.07, 0, 380);
   }
+
+  public playFootstep() {
+    this.tone(175 + Math.random() * 45, 0.04, 'triangle', 0.045, 0, 110);
+  }
+
+  public playJump() {
+    this.tone(240, 0.14, 'sine', 0.11, 0, 520);
+  }
+
+  public playCollect() {
+    this.tone(587.33, 0.12, 'triangle', 0.16, 0);
+    this.tone(880, 0.16, 'sine', 0.18, 0.08);
+    this.tone(1174.66, 0.25, 'sine', 0.14, 0.16);
+  }
+
+  public playWave() {
+    this.tone(440, 0.09, 'sine', 0.1, 0, 580);
+    this.tone(580, 0.11, 'sine', 0.09, 0.09, 720);
+  }
+
+  public playDance() {
+    const notes = [392, 493.88, 587.33, 493.88, 659.25];
+    notes.forEach((f, idx) => this.tone(f, 0.13, 'triangle', 0.11, idx * 0.11));
+  }
 }
 
 export const soundEngine = new SoundEngine();

@@ -18,37 +18,13 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const TONE_STYLES: Record<NotificationItem['tone'], { bg: string; border: string; icon: React.ReactNode }> = {
-  match: {
-    bg: 'bg-[#1D2B38]/95 text-[#FFF8EB]',
-    border: 'border-[#4CC9D6]',
-    icon: <Sparkles className="w-4 h-4 text-[#4CC9D6]" />,
-  },
-  clue: {
-    bg: 'bg-[#29201C]/95 text-[#FFF8EB]',
-    border: 'border-[#F4A261]',
-    icon: <Bell className="w-4 h-4 text-[#F4A261]" />,
-  },
-  alert: {
-    bg: 'bg-[#361520]/95 text-[#FFF1F2]',
-    border: 'border-[#E63956]',
-    icon: <AlertTriangle className="w-4 h-4 text-[#E63956]" />,
-  },
-  heal: {
-    bg: 'bg-[#2E2414]/95 text-[#FFFBEB]',
-    border: 'border-[#E9C46A]',
-    icon: <Zap className="w-4 h-4 text-[#E9C46A]" />,
-  },
-  info: {
-    bg: 'bg-[#1B2230]/95 text-[#F1F5F9]',
-    border: 'border-[#94A3B8]/50',
-    icon: <CheckCircle2 className="w-4 h-4 text-[#34D399]" />,
-  },
-  error: {
-    bg: 'bg-[#3B131D]/98 text-[#FFE4E6]',
-    border: 'border-[#FB7185]',
-    icon: <AlertTriangle className="w-4 h-4 text-[#FB7185]" />,
-  },
+const TONE_STYLES: Record<NotificationItem['tone'], { bg: string; badge: string; icon: React.ReactNode }> = {
+  match: { bg: 'bg-[#E6FAF9]', badge: 'bg-[#2EC4C6]', icon: <Sparkles className="w-4 h-4 text-[#2D241E]" /> },
+  clue: { bg: 'bg-[#FFF3D4]', badge: 'bg-[#FFD166]', icon: <Bell className="w-4 h-4 text-[#2D241E]" /> },
+  alert: { bg: 'bg-[#FFF0F1]', badge: 'bg-[#F04E5E]', icon: <AlertTriangle className="w-4 h-4 text-white" /> },
+  heal: { bg: 'bg-[#FFF6D6]', badge: 'bg-[#FF9A3C]', icon: <Zap className="w-4 h-4 text-[#2D241E]" /> },
+  info: { bg: 'bg-[#E8FAF2]', badge: 'bg-[#52C44D]', icon: <CheckCircle2 className="w-4 h-4 text-white" /> },
+  error: { bg: 'bg-[#FFE8EC]', badge: 'bg-[#F04E5E]', icon: <AlertTriangle className="w-4 h-4 text-white" /> },
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -70,11 +46,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     ) => {
       const tone = options?.tone || 'match';
       const persistent = options?.persistent ?? tone === 'error';
-      const durationMs = options?.durationMs ?? 6500;
+      const durationMs = options?.durationMs ?? 6000;
       const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
       setItems((prev) => [{ id, message, subtext: options?.subtext, tone, persistent, createdAt: Date.now() }, ...prev].slice(0, 2));
-
       if (!persistent) {
         window.setTimeout(() => {
           setItems((prev) => prev.filter((item) => item.id !== id));
@@ -87,35 +62,27 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ notify, dismiss }}>
       {children}
-      <div
-        aria-live="polite"
-        className="fixed top-[72px] left-1/2 -translate-x-1/2 z-[65] w-[92%] max-w-md flex flex-col gap-2 pointer-events-none"
-      >
+      <div aria-live="polite" className="fixed top-[68px] left-1/2 -translate-x-1/2 z-[65] w-[92%] max-w-md flex flex-col gap-2 pointer-events-none">
         <AnimatePresence>
           {items.map((item) => {
             const style = TONE_STYLES[item.tone];
             return (
               <motion.div
                 key={item.id}
-                initial={{ y: -22, opacity: 0, scale: 0.96 }}
+                initial={{ y: -22, opacity: 0, scale: 0.94 }}
                 animate={{ y: 0, opacity: 1, scale: 1 }}
-                exit={{ y: -16, opacity: 0, scale: 0.95 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                className={`pointer-events-auto rounded-2xl border-l-4 border px-3.5 py-2.5 shadow-2xl backdrop-blur-md flex items-start gap-2.5 ${style.bg} ${style.border}`}
+                exit={{ y: -16, opacity: 0, scale: 0.94 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+                className={`pointer-events-auto rounded-2xl border-[2.5px] border-[#4A2C18] shadow-toy px-3 py-2 flex items-start gap-2.5 text-[#2D241E] ${style.bg}`}
               >
-                <span className="mt-0.5 shrink-0">{style.icon}</span>
+                <span className={`w-7 h-7 rounded-xl border-2 border-[#4A2C18] flex items-center justify-center shrink-0 mt-0.5 ${style.badge}`}>
+                  {style.icon}
+                </span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-display font-bold leading-snug">{item.message}</p>
-                  {item.subtext && (
-                    <p className="text-[11px] font-mono opacity-80 mt-0.5 leading-tight">{item.subtext}</p>
-                  )}
+                  <p className="font-display font-bold text-xs leading-snug">{item.message}</p>
+                  {item.subtext && <p className="text-[11px] font-semibold text-[#6E5542] leading-tight mt-0.5">{item.subtext}</p>}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => dismiss(item.id)}
-                  className="p-0.5 opacity-70 hover:opacity-100 shrink-0"
-                  aria-label="Dismiss notification"
-                >
+                <button type="button" onClick={() => dismiss(item.id)} className="p-0.5 text-[#7A4B2A]" aria-label="Dismiss">
                   <X className="w-3.5 h-3.5" />
                 </button>
               </motion.div>
