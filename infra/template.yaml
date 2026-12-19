@@ -1,0 +1,371 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Pair Affair infrastructure target state. Existing manually provisioned
+  resources must be imported or reconciled before this template is applied.
+
+Parameters:
+  ExistingHttpLambdaArn:
+    Type: String
+    Description: >
+      ARN of the existing pair-affair-api Lambda. Its handler is intentionally
+      external until the backend entry point is agreed with Ashu.
+  WebSocketCodeBucket:
+    Type: String
+    Description: S3 bucket containing the packaged WebSocket Lambda zip.
+  WebSocketCodeKey:
+    Type: String
+    Description: S3 key for the packaged WebSocket Lambda zip.
+
+Resources:
+  RoomsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: PairAffair_Rooms
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: room_code
+          AttributeType: S
+      KeySchema:
+        - AttributeName: room_code
+          KeyType: HASH
+
+  PlayersTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: PairAffair_Players
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: room_code
+          AttributeType: S
+        - AttributeName: player_id
+          AttributeType: S
+        - AttributeName: ws_conn_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: room_code
+          KeyType: HASH
+        - AttributeName: player_id
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: ws_conn_id-index
+          KeySchema:
+            - AttributeName: ws_conn_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  EdgesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: PairAffair_Edges
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: room_code
+          AttributeType: S
+        - AttributeName: edge_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: room_code
+          KeyType: HASH
+        - AttributeName: edge_key
+          KeyType: RANGE
+
+  CluesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: PairAffair_Clues
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: room_code
+          AttributeType: S
+        - AttributeName: clue_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: room_code
+          KeyType: HASH
+        - AttributeName: clue_id
+          KeyType: RANGE
+
+  VotesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: PairAffair_Votes
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: room_code
+          AttributeType: S
+        - AttributeName: voter_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: room_code
+          KeyType: HASH
+        - AttributeName: voter_id
+          KeyType: RANGE
+
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: pair-affair-ws-api
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: "$request.body.action"
+
+  WebSocketStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: prod
+      AutoDeploy: true
+
+  WebSocketLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PairAffairWebSocketRuntime
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PlayerConnectionRecords
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:Query
+                  - dynamodb:UpdateItem
+                Resource:
+                  - !GetAtt PlayersTable.Arn
+                  - !Sub "${PlayersTable.Arn}/index/ws_conn_id-index"
+              - Sid: ManageWebSocketConnections
+                Effect: Allow
+                Action: execute-api:ManageConnections
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${WebSocketStage}/POST/@connections/*"
+              - Sid: LambdaLogDelivery
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                Resource: "*"
+              - Sid: LambdaLogStreams
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/pair-affair-ws:*"
+
+  WebSocketFunction:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: pair-affair-ws
+      Runtime: python3.12
+      Handler: backend.ws.handler.lambda_handler
+      Role: !GetAtt WebSocketLambdaRole.Arn
+      Code:
+        S3Bucket: !Ref WebSocketCodeBucket
+        S3Key: !Ref WebSocketCodeKey
+      MemorySize: 1024
+      Timeout: 30
+      Environment:
+        Variables:
+          PLAYERS_TABLE: PairAffair_Players
+          WS_MANAGEMENT_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${WebSocketStage}"
+
+  WebSocketIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WebSocketFunction.Arn}/invocations"
+
+  WebSocketConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: "$connect"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${WebSocketIntegration}"
+
+  WebSocketDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: "$disconnect"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${WebSocketIntegration}"
+
+  WebSocketDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: "$default"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${WebSocketIntegration}"
+
+  WebSocketInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt WebSocketFunction.Arn
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${WebSocketStage}/*"
+
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: pair-affair-http-api
+      ProtocolType: HTTP
+
+  HttpApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: "$default"
+      AutoDeploy: true
+
+  HttpIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Ref ExistingHttpLambdaArn
+      PayloadFormatVersion: "2.0"
+
+  HttpHealthRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "GET /health"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpCreateRoomRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpJoinRoomRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/join"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpSeedBotsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/seed-bots"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpLaunchRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/launch"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpHandshakeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/handshake"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpPuzzleLockRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/puzzle-lock"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpSignalJamRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/signal-jam"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpDropPlayerRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/drop-player"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpCedarTestRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/cedar-test"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpVoteRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "POST /rooms/{code}/vote"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpDeclassifiedRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "GET /rooms/{code}/declassified/{player_id}"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpHostGraphRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "GET /rooms/{code}/host-graph"
+      Target: !Sub "integrations/${HttpIntegration}"
+
+  HttpLambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ExistingHttpLambdaArn
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/*"
+
+Outputs:
+  HttpApiId:
+    Description: HTTP API identifier
+    Value: !Ref HttpApi
+  HttpApiBaseUrl:
+    Description: HTTP API base URL
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  WebSocketApiId:
+    Description: WebSocket API identifier
+    Value: !Ref WebSocketApi
+  WebSocketUrl:
+    Description: WebSocket URL for the prod stage
+    Value: !Sub "wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${WebSocketStage}/"
