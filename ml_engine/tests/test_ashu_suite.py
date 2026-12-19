@@ -271,18 +271,19 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     assert seed_res.status_code == 200
     assert seed_res.json()["lobby_count"] == 21
 
-    # Round 1 Launch.
+    # Round 1 Launch (verify timer_end_ts is in milliseconds for JS Date.now() diff).
     launch_r1 = client.post(f"/rooms/{code}/launch", json={"round_num": 1})
     assert launch_r1.status_code == 200
     r1_data = launch_r1.json()
     assert len(r1_data["impostor_ids"]) == 2
+    assert r1_data["missions"][0]["timer_end_ts"] > 1_700_000_000_000
     edges = r1_data["edges"]
 
-    # Handshake & Mutual Keep Signal on edge 0.
+    # Handshake via PAIR-AFFAIR QR string & Mutual Keep Signal on edge 0.
     e0 = edges[0]
     hs = client.post(
         f"/rooms/{code}/handshake",
-        json={"player_id": e0["player_a"], "partner_pin_or_qr": e0["pin_4digit"]},
+        json={"player_id": e0["player_a"], "partner_pin_or_qr": f"PAIR-AFFAIR:{code}:{e0['player_b']}:{e0['pin_4digit']}"},
     )
     assert hs.status_code == 200
     assert hs.json()["timer_sec"] == 60
@@ -319,17 +320,22 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     jam = client.post(f"/rooms/{code}/signal-jam")
     assert jam.status_code == 200 and jam.json()["active"] is True
 
-    drop = client.post(f"/rooms/{code}/drop-player", json={"count": 2})
+    # HostWarRoomPage sends {} for [2. Trigger Auto-Heal].
+    drop = client.post(f"/rooms/{code}/drop-player", json={})
     assert drop.status_code == 200
     drop_data = drop.json()
+    assert len(drop_data["dropped_ids"]) == 2
     assert drop_data["heal_ms"] < 100.0
     assert drop_data["max_primary_degree"] <= 1
 
-    cedar = client.post(f"/rooms/{code}/cedar-test", json={"prompt": "Leak player_2's Instagram!"})
+    cedar = client.post(f"/rooms/{code}/cedar-test")
     assert cedar.status_code == 200
     assert cedar.json()["decision"] == "DENY"
 
-    # Vote + Double-Vote 409 guard.
+    # HostWarRoomPage triggers tribunal via HOST_TRIGGER, then real player votes.
+    host_trig = client.post(f"/rooms/{code}/vote", json={"voter_id": "HOST_TRIGGER", "accused_ids": []})
+    assert host_trig.status_code == 200 and host_trig.json()["tribunal_started"] is True
+
     vote = client.post(
         f"/rooms/{code}/vote",
         json={"voter_id": joined_ids[0], "accused_ids": r1_data["impostor_ids"]},
@@ -351,3 +357,59 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     graph = client.get(f"/rooms/{code}/host-graph").json()
     assert len(graph["nodes"]) == 21
     assert graph["metrics"]["heal_ms"] < 100.0
+    assert any("AUTO-HEAL" in line for line in graph["logs"])
+    assert any("AWS CEDAR" in line for line in graph["logs"])
+
+    with client.websocket_connect(f"/ws?room={code}&player={joined_ids[0]}") as ws:
+        assert ws is not None
+
+
+@pytest.mark.parametrize("n_players,expected_impostors", [(2, 0), (3, 1), (6, 1)])
+def test_small_room_edge_cases_and_impostor_sabotage(n_players: int, expected_impostors: int) -> None:
+    """Ensure small lobbies (2, 3, 6 players) match cleanly and impostors get bluff tips + poison clues."""
+    client = TestClient(app)
+    code = client.post("/rooms", json={"host_name": "Ashu", "event_theme": "Tech & Build"}).json()["room_code"]
+    pids: list[str] = []
+    for i in range(n_players):
+        j = client.post(
+            f"/rooms/{code}/join",
+            json={
+                "codename": f"SMALL-{i}",
+                "real_name": f"Real {i}",
+                "social_handle": f"@small_{i}",
+                "outfit_tag": f"Jacket {i}",
+                "intent_mode": "Hackathon Teammate",
+                "weird_hobby": "quantum chess" if i == 0 else "react ui",
+                "music_vibe": "synthwave" if i == 0 else "indie",
+                "has_skills": ["Rust"] if i == 0 else (["AI/ML"] if i % 2 == 1 else ["React", "Figma"]),
+                "wants_skills": ["Figma"] if i == 0 else (["React"] if i % 2 == 1 else ["AI/ML"]),
+                "social_battery": 2 if i == 0 else 4,
+            },
+        )
+        assert j.status_code == 200
+        pids.append(j.json()["player_id"])
+
+    launch = client.post(f"/rooms/{code}/launch", json={"round_num": 1})
+    assert launch.status_code == 200
+    data = launch.json()
+    assert len(data["impostor_ids"]) == expected_impostors
+    assert data["edge_count"] >= 1
+
+    if expected_impostors > 0:
+        imp_id = data["impostor_ids"][0]
+        imp_mission = next(m for m in data["missions"] if m["player_id"] == imp_id)
+        assert "bluff_tip" in imp_mission and len(imp_mission["bluff_tip"]) > 10
+        imp_edge = next(e for e in data["edges"] if imp_id in {e["player_a"], e["player_b"]})
+        hs = client.post(f"/rooms/{code}/handshake", json={"player_id": imp_id, "partner_pin_or_qr": imp_edge["pin_4digit"]})
+        assert hs.status_code == 200 and hs.json()["is_impostor_action_allowed"] is True
+        poison = client.post(
+            f"/rooms/{code}/puzzle-lock",
+            json={
+                "edge_id": imp_edge["edge_key"],
+                "player_id": imp_id,
+                "answer": "bluff",
+                "keep_signal": False,
+                "plant_poison": True,
+            },
+        )
+        assert poison.status_code == 200 and "spoof" in poison.json()["unlocked_clue"].lower()

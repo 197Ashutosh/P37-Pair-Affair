@@ -240,11 +240,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 ? rawEndTs * 1000
                 : rawEndTs
               : Date.now() + 20 * 60 * 1000;
+          const maybePin = (event.payload as { pin_4digit?: string }).pin_4digit;
           setState((prev) => ({
             ...prev,
             role: event.payload.role,
             round: event.payload.round,
             halfCipher: event.payload.half_cipher,
+            myPin: maybePin || prev.myPin,
             targetHint: event.payload.target_hint,
             bluffTip: event.payload.bluff_tip || prev.bluffTip,
             timerEndTs: normalizedEndTs,

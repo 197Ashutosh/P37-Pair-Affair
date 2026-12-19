@@ -108,26 +108,30 @@ def embed_player_vibe(player: dict[str, Any]) -> np.ndarray:
     if _is_offline_fallback():
         return _offline_local_embedding(text)
 
-    client = _get_bedrock_runtime_client()
-    body = json.dumps(
-        {
-            "inputText": text,
-            "dimensions": EMBEDDING_DIM,
-            "normalize": True,
-        }
-    )
-    response = client.invoke_model(
-        modelId=TITAN_EMBED_MODEL_ID,
-        contentType="application/json",
-        accept="application/json",
-        body=body,
-    )
-    payload = json.loads(response["body"].read())
-    vec = np.asarray(payload["embedding"], dtype=np.float32)
-    norm = float(np.linalg.norm(vec))
-    if norm > 1e-8:
-        vec = vec / norm
-    return vec
+    try:
+        client = _get_bedrock_runtime_client()
+        body = json.dumps(
+            {
+                "inputText": text,
+                "dimensions": EMBEDDING_DIM,
+                "normalize": True,
+            }
+        )
+        response = client.invoke_model(
+            modelId=TITAN_EMBED_MODEL_ID,
+            contentType="application/json",
+            accept="application/json",
+            body=body,
+        )
+        payload = json.loads(response["body"].read())
+        vec = np.asarray(payload["embedding"], dtype=np.float32)
+        norm = float(np.linalg.norm(vec))
+        if norm > 1e-8:
+            vec = vec / norm
+        return vec
+    except Exception as exc:
+        logger.warning("Bedrock Titan embedding fallback (%s): %s", type(exc).__name__, exc)
+        return _offline_local_embedding(text)
 
 
 def upsert_player_vector(
@@ -146,21 +150,25 @@ def upsert_player_vector(
     if _is_offline_fallback():
         return {"stored": True, "mode": "offline", "key": vector_key}
 
-    client = _get_s3_vectors_client()
-    bucket = os.getenv("S3_VECTOR_BUCKET", DEFAULT_VECTOR_BUCKET)
-    index_name = os.getenv("S3_VECTOR_INDEX", DEFAULT_VECTOR_INDEX)
-    client.put_vectors(
-        vectorBucketName=bucket,
-        indexName=index_name,
-        vectors=[
-            {
-                "key": vector_key,
-                "data": {"float32": vec_list},
-                "metadata": meta,
-            }
-        ],
-    )
-    return {"stored": True, "mode": "s3vectors", "key": vector_key}
+    try:
+        client = _get_s3_vectors_client()
+        bucket = os.getenv("S3_VECTOR_BUCKET", DEFAULT_VECTOR_BUCKET)
+        index_name = os.getenv("S3_VECTOR_INDEX", DEFAULT_VECTOR_INDEX)
+        client.put_vectors(
+            vectorBucketName=bucket,
+            indexName=index_name,
+            vectors=[
+                {
+                    "key": vector_key,
+                    "data": {"float32": vec_list},
+                    "metadata": meta,
+                }
+            ],
+        )
+        return {"stored": True, "mode": "s3vectors", "key": vector_key}
+    except Exception as exc:
+        logger.warning("S3 Vectors put fallback for %s (%s): %s", vector_key, type(exc).__name__, exc)
+        return {"stored": False, "mode": "local_cosine_fallback", "key": vector_key}
 
 
 def query_similar_players(

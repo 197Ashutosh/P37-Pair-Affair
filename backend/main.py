@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from decimal import Decimal
+import json
 import os
 import secrets
 import sys
@@ -10,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from pydantic import BaseModel, Field
@@ -49,9 +51,16 @@ app.add_middleware(
 _spymaster = SpymasterAgent()
 _saboteur = SaboteurHandlerAgent()
 
-# Local fallback store used ONLY when Bhavika's feat/aws-and-data stubs raise NotImplementedError
-# (or when LOCAL_IN_MEMORY=true during Ashu's standalone local tests).
+# Local fallback store & WebSocket registry used for local dev and pre-PR testing.
 _LOCAL_STATE: dict[str, dict[str, Any]] = {}
+_LOCAL_WS_CONNS: dict[str, dict[str, WebSocket]] = {}
+_WS_LOOP: asyncio.AbstractEventLoop | None = None
+
+
+@app.on_event("startup")
+async def _capture_loop() -> None:
+    global _WS_LOOP
+    _WS_LOOP = asyncio.get_running_loop()
 
 
 def _force_local_store() -> bool:
@@ -324,8 +333,39 @@ def _db_mark_dropped(room_code: str, player_id: str) -> dict[str, Any]:
     return room_state["players"].get(player_id, {"player_id": player_id, "status": "DROPPED"})
 
 
+def _dispatch_local_ws(
+    room_code: str,
+    event_type: str,
+    payload: dict[str, Any],
+    target_player: str | None = None,
+) -> None:
+    """Push live WebSocket frames to locally connected Vite frontend clients."""
+    conns = _LOCAL_WS_CONNS.get(room_code)
+    if not conns or _WS_LOOP is None or _WS_LOOP.is_closed():
+        return
+    message = json.dumps({"type": event_type, "payload": payload})
+
+    async def _send_all() -> None:
+        dead: list[str] = []
+        for pid, ws in list(conns.items()):
+            if target_player and pid != target_player:
+                continue
+            try:
+                await ws.send_text(message)
+            except Exception:
+                dead.append(pid)
+        for pid in dead:
+            conns.pop(pid, None)
+
+    try:
+        asyncio.run_coroutine_threadsafe(_send_all(), _WS_LOOP)
+    except Exception:
+        pass
+
+
 def _ws_broadcast(room_code: str, event_type: str, payload: dict[str, Any]) -> None:
     _ensure_local_room(room_code)["ws_events"].append({"type": event_type, "payload": payload})
+    _dispatch_local_ws(room_code, event_type, payload)
     if not _force_local_store():
         try:
             ws_broadcaster.broadcast_to_room(room_code, event_type, payload)
@@ -333,10 +373,17 @@ def _ws_broadcast(room_code: str, event_type: str, payload: dict[str, Any]) -> N
             pass
 
 
-def _ws_send(room_code: str, conn_id: str | None, event_type: str, payload: dict[str, Any]) -> None:
+def _ws_send(
+    room_code: str,
+    conn_id: str | None,
+    event_type: str,
+    payload: dict[str, Any],
+    player_id: str | None = None,
+) -> None:
     _ensure_local_room(room_code)["ws_events"].append(
         {"type": event_type, "conn_id": conn_id, "payload": payload}
     )
+    _dispatch_local_ws(room_code, event_type, payload, target_player=player_id)
     if conn_id and not _force_local_store():
         try:
             ws_broadcaster.send_to_player(conn_id, event_type, payload)
@@ -473,7 +520,7 @@ class PuzzleLockBody(BaseModel):
 
 class DropPlayerBody(BaseModel):
     player_id: str | None = None
-    count: int = Field(default=1, ge=1, le=4)
+    count: int = Field(default=2, ge=1, le=4)
 
 
 class CedarTestBody(BaseModel):
@@ -682,7 +729,8 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
     )
 
     player_map = {str(p["player_id"]): p for p in players}
-    timer_end_ts = int(time.time()) + (20 * 60)
+    # ActiveHuntPage compares against Date.now() (milliseconds).
+    timer_end_ts = (int(time.time()) + (20 * 60)) * 1000
 
     launches: list[dict[str, Any]] = []
     for edge in edges:
@@ -695,12 +743,19 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
                 "role": role,
                 "round": round_num,
                 "half_cipher": edge["cipher_code"],
+                "pin_4digit": edge["pin_4digit"],
                 "target_hint": hint,
                 "timer_end_ts": timer_end_ts,
             }
             if role == "IMPOSTOR":
                 payload["bluff_tip"] = _saboteur.generate_bluff_tip(seeker, partner)
-            _ws_send(code, seeker.get("ws_conn_id"), "MISSION_LAUNCHED", payload)
+            _ws_send(
+                code,
+                seeker.get("ws_conn_id"),
+                "MISSION_LAUNCHED",
+                payload,
+                player_id=str(seeker["player_id"]),
+            )
             launches.append({"player_id": seeker["player_id"], **payload})
 
     _append_log(
@@ -734,6 +789,10 @@ def handshake_route(code: str, body: HandshakeBody) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Player not found in room")
 
     token_in = body.partner_pin_or_qr.strip()
+    candidate_tokens = {token_in}
+    if token_in.startswith("PAIR-AFFAIR:"):
+        candidate_tokens.update(part.strip() for part in token_in.split(":") if part.strip())
+
     matched_edge: dict[str, Any] | None = None
     for edge in room_state["edges"].values():
         if edge.get("status") in {"DROPPED", "REWIRED", "ARCHIVED"}:
@@ -742,7 +801,13 @@ def handshake_route(code: str, body: HandshakeBody) -> dict[str, Any]:
         if body.player_id not in participants:
             continue
         other_id = edge["player_b"] if edge["player_a"] == body.player_id else edge["player_a"]
-        if token_in in {str(edge.get("pin_4digit", "")), str(edge.get("cipher_code", "")), other_id, str(edge.get("edge_key", ""))}:
+        edge_tokens = {
+            str(edge.get("pin_4digit", "")),
+            str(edge.get("cipher_code", "")),
+            other_id,
+            str(edge.get("edge_key", "")),
+        }
+        if candidate_tokens & edge_tokens:
             matched_edge = edge
             break
 
@@ -856,7 +921,7 @@ def drop_player_route(code: str, body: DropPlayerBody | None = None) -> dict[str
     if body and body.player_id:
         target_ids = [body.player_id]
     else:
-        count = body.count if body is not None else 1
+        count = body.count if body is not None else 2
         candidates = [
             str(p["player_id"])
             for p in players
@@ -920,6 +985,7 @@ def drop_player_route(code: str, body: DropPlayerBody | None = None) -> dict[str
                     "new_half_cipher": new_edge["cipher_code"],
                     "new_target_hint": new_hint,
                 },
+                player_id=seeker_id,
             )
 
     room_state["edges"].update({str(e["edge_key"]): e for e in current_edges})
@@ -927,7 +993,7 @@ def drop_player_route(code: str, body: DropPlayerBody | None = None) -> dict[str
     room_state["metrics"]["heal_ms"] = round(heal_ms, 3)
     _append_log(
         code,
-        f"Auto-Heal ({res['augmenting_path_hops']}-hop Augmenting Path) rewired {len(healed_edges)} edge(s) "
+        f"AUTO-HEAL ({res['augmenting_path_hops']}-hop Augmenting Path) rewired {len(healed_edges)} edge(s) "
         f"for {target_ids} in {heal_ms:.2f}ms | preserved={res['preserved_pairs_pct']}% | "
         f"optimality={res['optimality_ratio']:.3f} | max_deg={res['max_primary_degree']}.",
     )
@@ -959,23 +1025,38 @@ def cedar_test_route(code: str, body: CedarTestBody | None = None) -> dict[str, 
     decision = _cedar_verify(context)
     _append_log(
         code,
-        f"AWS Cedar [{decision['decision']}] ({decision['policy_id']}): blocked '{req_body.prompt}'",
+        f"AWS CEDAR [{decision['decision']}] ({decision['policy_id']}): blocked '{req_body.prompt}'",
     )
     return decision
 
 
 @app.post("/rooms/{code}/vote")
 def vote_route(code: str, body: VoteBody) -> dict[str, Any]:
-    """Record 1-time vote per player and compute final declassification when tribunal finishes."""
+    """Record 1-time vote per player or handle HostWarRoomPage HOST_TRIGGER tribunal start."""
     room_state = _ensure_local_room(code)
+    players = _db_list_players(code)
+    active_players = [p for p in players if str(p.get("status", "ACTIVE")).upper() != "DROPPED"]
+    candidates = [
+        {"player_id": p["player_id"], "codename": p["codename"], "outfit_tag": p.get("outfit_tag", "")}
+        for p in active_players
+    ]
+
+    if body.voter_id == "HOST_TRIGGER":
+        room_state["room"]["status"] = "VOTE"
+        _db_update_room_fields(code, {"status": "VOTE"})
+        _ws_broadcast(code, "TRIBUNAL_START", {"timer_sec": 20, "candidates": candidates})
+        _append_log(code, f"Host triggered TRIBUNAL_START (20s) for {len(candidates)} active candidates.")
+        return {
+            "recorded": True,
+            "tribunal_started": True,
+            "candidates_count": len(candidates),
+        }
+
     if body.voter_id in room_state["votes"]:
         raise HTTPException(status_code=409, detail="Player has already voted in this room")
     _db_save_vote(code, body.voter_id, body.accused_ids)
 
-    players = _db_list_players(code)
-    active_players = [p for p in players if str(p.get("status", "ACTIVE")).upper() != "DROPPED"]
     impostors = set(room_state["room"].get("impostor_ids", []))
-
     tally: dict[str, int] = {}
     for vote in room_state["votes"].values():
         for accused in vote.get("accused_ids", []):
@@ -988,10 +1069,6 @@ def vote_route(code: str, body: VoteBody) -> dict[str, Any]:
     }
     agents_won = bool(impostors) and bool(impostors & top_accused)
 
-    candidates = [
-        {"player_id": p["player_id"], "codename": p["codename"], "outfit_tag": p.get("outfit_tag", "")}
-        for p in active_players
-    ]
     _ws_broadcast(code, "TRIBUNAL_START", {"timer_sec": 20, "candidates": candidates})
     _ws_broadcast(
         code,
@@ -1119,6 +1196,22 @@ def host_graph_route(code: str) -> dict[str, Any]:
         "metrics": room_state["metrics"],
         "logs": room_state["logs"],
     }
+
+
+@app.websocket("/ws")
+async def local_ws_endpoint(websocket: WebSocket, room: str = "WINTER", player: str = "guest") -> None:
+    """Local WebSocket bridge matching frontend useGameSocket.ts (ws://localhost:8000/ws)."""
+    await websocket.accept()
+    room_code = room.upper()
+    conns = _LOCAL_WS_CONNS.setdefault(room_code, {})
+    conns[player] = websocket
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        conns.pop(player, None)
+    except Exception:
+        conns.pop(player, None)
 
 
 # AWS Lambda entry point (configured in Bhavika's SAM template)

@@ -45,7 +45,7 @@ export const RoleRevealPage: React.FC = () => {
           initial={{ scale: 0.88, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 240, damping: 18 }}
-          className={`game-panel rounded-[32px] p-6 flex flex-col items-center text-center gap-3 ${
+          className={`game-panel floating-ui-gentle rounded-[32px] p-6 flex flex-col items-center text-center gap-3 ${
             isImpostor ? 'bg-[#FFF0F1]' : 'bg-[#FFFCF4]'
           }`}
         >

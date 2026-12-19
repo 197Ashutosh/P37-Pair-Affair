@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Crown, Play, QrCode, Shield, X } from 'lucide-react';
+import { Crown, Film, Play, QrCode, Shield, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { AudioControlPill } from '../components/audio/AudioControlPill';
+import { CinematicOpening } from '../components/fx/CinematicOpening';
 import { PersistentQRScanner } from '../components/scanner/PersistentQRScanner';
 import { useToast } from '../components/ui/ToastProvider';
 import { useGame } from '../context/GameContext';
@@ -30,8 +31,32 @@ export const HomePage: React.FC = () => {
   const [hostName, setHostName] = useState('');
   const [creating, setCreating] = useState(false);
   const [createdRoom, setCreatedRoom] = useState<{ room_code: string; qr_url: string } | null>(null);
+  const [showOpening, setShowOpening] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('pair_affair_opening_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
 
   const activeCategory = EVENT_CATEGORIES.find((c) => c.id === selectedCat) || EVENT_CATEGORIES[1];
+  const worldAccent =
+    selectedCat === 'hackathon'
+      ? '#22D3EE'
+      : selectedCat === 'social'
+      ? '#FF3D9A'
+      : selectedCat === 'custom'
+      ? '#2DD4BF'
+      : '#FFD166';
+
+  const closeOpening = () => {
+    setShowOpening(false);
+    try {
+      sessionStorage.setItem('pair_affair_opening_seen', '1');
+    } catch {
+      // ignore
+    }
+  };
 
   const selectWorld = (catId: EventCategoryId) => {
     soundEngine.unlock();
@@ -45,7 +70,15 @@ export const HomePage: React.FC = () => {
       eventTheme: first.label,
       themeId: catId === 'custom' ? inferThemeFromEventText(first.label) : first.themeId,
     });
-    soundEngine.startAmbient(catId === 'hackathon' ? 'hackathon' : catId === 'festival' ? 'christmas' : 'urban');
+    soundEngine.startAmbient(
+      catId === 'hackathon'
+        ? 'hackathon'
+        : catId === 'festival'
+        ? 'christmas'
+        : catId === 'social'
+        ? 'festival'
+        : 'urban'
+    );
   };
 
   const enterGame = (codeOverride?: string) => {
@@ -81,7 +114,12 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-hidden select-none">
-      {/* LIVE GOLDEN-HOUR URBAN FESTIVAL CITY */}
+      {/* FADED MOVIE-STYLE OPENING WITH AUDIO & LETTERBOX */}
+      <AnimatePresence>
+        {showOpening && <CinematicOpening accentColor={worldAccent} onFinish={closeOpening} />}
+      </AnimatePresence>
+
+      {/* LIVE THEME-ADAPTIVE 3D CITY (Tech & Build / Festivals / Social Club / Custom) */}
       <CityWorld3D
         mode="title"
         themeId={state.themeId}
@@ -90,11 +128,25 @@ export const HomePage: React.FC = () => {
       />
 
       {/* Minimal Top Floating Bar */}
-      <div className="fixed top-4 left-4 right-4 z-20 flex items-center justify-between">
-        <span className="urban-pill rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
-          Live City &bull; 6 Districts
+      <div className="fixed top-4 left-4 right-4 z-20 flex items-center justify-between gap-2">
+        <span
+          className="glass-floating rounded-full px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FAF3E8]"
+          style={{ borderColor: `${worldAccent}66` }}
+        >
+          {activeCategory.shortTitle} &bull; Live 3D World
         </span>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.unlock();
+              setShowOpening(true);
+            }}
+            aria-label="Replay Intro"
+            className="urban-pill rounded-full px-2.5 py-1.5 text-[11px] font-display font-bold inline-flex items-center gap-1 hover:border-white/60"
+          >
+            <Film className="w-3.5 h-3.5" style={{ color: worldAccent }} />
+          </button>
           <AudioControlPill />
           <button
             type="button"
@@ -106,8 +158,8 @@ export const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Floating Editorial Title (no enclosing box!) */}
-      <div className="fixed inset-x-0 top-[11vh] z-10 flex flex-col items-center text-center px-4 pointer-events-none">
+      {/* Floating Editorial Title (continuous subtle float + theme glow!) */}
+      <div className="fixed inset-x-0 top-[11vh] z-10 flex flex-col items-center text-center px-4 pointer-events-none floating-ui">
         <motion.p
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -120,33 +172,58 @@ export const HomePage: React.FC = () => {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.55 }}
           className="urban-title text-5xl sm:text-7xl leading-none text-[#FAF3E8]"
+          style={{ textShadow: `0 0 36px ${worldAccent}66, 0 8px 28px rgba(0,0,0,0.6)` }}
         >
-          PAIR <span className="text-[#E8B84B]">AFFAIR</span>
+          PAIR <span style={{ color: worldAccent }}>AFFAIR</span>
         </motion.h1>
         <p className="mt-2 font-display font-semibold text-sm sm:text-base text-[#FAF3E8]/95 drop-shadow">
-          Where Unexpected Pairs Happen.
+          {selectedCat === 'hackathon'
+            ? 'Servers online. Find your co-founder & catch the saboteur.'
+            : selectedCat === 'social'
+            ? 'Lights down. Bass up. Two guests are wearing a mask.'
+            : 'Where Unexpected Pairs Happen.'}
         </p>
       </div>
 
       {/* Bottom Floating Actions */}
-      <div className="fixed inset-x-0 bottom-6 z-20 flex flex-col items-center gap-3 px-4">
+      <div className="fixed inset-x-0 bottom-6 z-20 flex flex-col items-center gap-3 px-4 floating-ui-gentle">
         {/* Sleek District / Event Mode Pills */}
         <div className="flex flex-wrap justify-center gap-1.5 max-w-md">
           {EVENT_CATEGORIES.map((cat) => {
             const active = selectedCat === cat.id;
+            const catGlow =
+              cat.id === 'hackathon'
+                ? '#22D3EE'
+                : cat.id === 'social'
+                ? '#FF3D9A'
+                : cat.id === 'custom'
+                ? '#2DD4BF'
+                : '#FFD166';
             return (
-              <button
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                whileHover={{ y: -2 }}
                 key={cat.id}
                 type="button"
                 onClick={() => selectWorld(cat.id)}
-                className={`px-3.5 py-1.5 rounded-full text-[11px] font-display font-bold transition-all border ${
+                className="px-3.5 py-1.5 rounded-full text-[11px] font-display font-bold transition-all border backdrop-blur-md"
+                style={
                   active
-                    ? 'bg-[#E8B84B] text-[#1D1816] border-[#FAF3E8]/60 shadow-lg'
-                    : 'bg-[#1D1B19]/75 text-[#FAF3E8] border-white/20 hover:border-white/50 backdrop-blur-md'
-                }`}
+                    ? {
+                        backgroundColor: catGlow,
+                        color: '#0B1020',
+                        borderColor: 'rgba(255,255,255,0.85)',
+                        boxShadow: `0 0 22px ${catGlow}88`,
+                      }
+                    : {
+                        backgroundColor: 'rgba(15,23,42,0.72)',
+                        color: '#FAF3E8',
+                        borderColor: 'rgba(255,255,255,0.22)',
+                      }
+                }
               >
                 {cat.shortTitle}
-              </button>
+              </motion.button>
             );
           })}
         </div>

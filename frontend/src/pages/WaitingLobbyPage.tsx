@@ -24,15 +24,62 @@ export const WaitingLobbyPage: React.FC = () => {
 
   const [scannerOpen, setScannerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [liveCount, setLiveCount] = useState<number>(state.lobbyCount);
+  const [liveNames, setLiveNames] = useState<string[]>(state.lobbyCodenames);
+
+  const worldLabel =
+    state.eventCategory === 'hackathon'
+      ? 'Tech & Build Campus'
+      : state.eventCategory === 'social'
+      ? 'Social Club Arena'
+      : state.eventCategory === 'custom'
+      ? state.eventSubLabel || 'Custom Venue'
+      : 'Festival Lights Street';
 
   useEffect(() => {
     setRoomMeta(roomCode);
     syncFromMock(roomCode);
-    soundEngine.startAmbient('christmas');
-  }, [roomCode, setRoomMeta, syncFromMock]);
+    soundEngine.startAmbient(
+      state.eventCategory === 'hackathon'
+        ? 'hackathon'
+        : state.eventCategory === 'social'
+        ? 'festival'
+        : state.eventCategory === 'custom'
+        ? 'urban'
+        : 'christmas'
+    );
+  }, [roomCode, state.eventCategory, setRoomMeta, syncFromMock]);
+
+  useEffect(() => {
+    setLiveCount(state.lobbyCount);
+    setLiveNames(state.lobbyCodenames);
+  }, [state.lobbyCount, state.lobbyCodenames]);
+
+  useEffect(() => {
+    let active = true;
+    const syncLive = async () => {
+      try {
+        const g = await api.getHostGraph(roomCode);
+        if (!active) return;
+        const activeNodes = g.nodes.filter((n) => n.status === 'ACTIVE');
+        if (activeNodes.length > 0) {
+          setLiveCount(activeNodes.length);
+          setLiveNames(activeNodes.map((n) => n.codename));
+        }
+      } catch {
+        // Keep last known lobby state when offline
+      }
+    };
+    void syncLive();
+    const timer = window.setInterval(() => void syncLive(), 3500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [roomCode]);
 
   const peers: WorldPeerPlayer[] = useMemo(() => {
-    return state.lobbyCodenames
+    return liveNames
       .filter((name) => name !== state.codename)
       .map((name, i) => ({
         id: `peer_${i}_${name}`,
@@ -40,7 +87,7 @@ export const WaitingLobbyPage: React.FC = () => {
         avatar: buildAvatarFromSeed(name),
         status: 'ACTIVE',
       }));
-  }, [state.lobbyCodenames, state.codename]);
+  }, [liveNames, state.codename]);
 
   const handleLaunch = async () => {
     soundEngine.unlock();
@@ -73,8 +120,8 @@ export const WaitingLobbyPage: React.FC = () => {
             theme={theme}
             onComplete={() => {
               markIntroSeen();
-              notify("IT'S GIVING CHRISTMAS ENERGY.", {
-                subtext: 'Christmas Winter Street — real players checking in live.',
+              notify(`${worldLabel.toUpperCase()} IS LIVE.`, {
+                subtext: `${state.eventSubLabel || state.eventTheme} — real players checking in live.`,
                 tone: 'match',
               });
             }}
@@ -93,24 +140,24 @@ export const WaitingLobbyPage: React.FC = () => {
       />
 
       <div className="fixed top-4 left-4 right-4 z-20 flex items-center justify-between gap-2">
-        <div className="urban-pill rounded-full px-3.5 py-1.5 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#208B64] animate-pulse" />
+        <div className="glass-floating rounded-full px-3.5 py-1.5 flex items-center gap-2 text-[#FAF3E8]">
+          <span className="w-2 h-2 rounded-full bg-[#22D3EE] animate-pulse" />
           <span className="font-display font-bold text-xs">
-            Christmas Winter Street &bull; {roomCode}
+            {worldLabel} &bull; {roomCode}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="urban-pill rounded-full px-3 py-1.5 font-mono text-xs font-bold inline-flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-[#E8B84B]" /> {state.lobbyCount}
+            <Users className="w-3.5 h-3.5 text-[#E8B84B]" /> {liveCount}
           </div>
           <AudioControlPill />
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-6 z-20 px-4 flex flex-col items-center gap-2.5">
+      <div className="fixed inset-x-0 bottom-6 z-20 px-4 flex flex-col items-center gap-2.5 floating-ui-gentle">
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#FAF3E8] drop-shadow">
-          Mingle IRL while players arrive &bull; {state.lobbyCount} connected
+          Mingle IRL while players arrive &bull; {liveCount} connected
         </p>
 
         <div className="flex items-center gap-2.5 w-full max-w-sm">

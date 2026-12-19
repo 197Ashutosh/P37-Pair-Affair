@@ -161,6 +161,37 @@ body,
   100% { opacity: 0; }
 }
 
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes floatGentle {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(0.4deg); }
+}
+
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.16); }
+  50% { box-shadow: 0 16px 42px rgba(0, 0, 0, 0.45), 0 0 24px rgba(232, 184, 75, 0.28); }
+}
+
+.floating-ui {
+  animation: floatSlow 4.8s ease-in-out infinite;
+}
+
+.floating-ui-gentle {
+  animation: floatGentle 5.4s ease-in-out infinite;
+}
+
+.glass-floating {
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  animation: glowPulse 4.6s ease-in-out infinite;
+}
+
 .animate-jam-shake { animation: jamShake 0.4s ease-in-out infinite; }
 .animate-heal-flash { animation: healFlash 0.9s ease-out forwards; }
 
