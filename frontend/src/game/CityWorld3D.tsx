@@ -53,7 +53,7 @@ function drawJumbotron(ctx: CanvasRenderingContext2D, headline: string, subline:
   ctx.fillStyle = '#1C1917';
   ctx.fillRect(0, 0, 512, 256);
 
-  // Accent frame bars
+
   ctx.fillStyle = accent;
   ctx.fillRect(0, 0, 512, 16);
   ctx.fillRect(0, 240, 512, 16);
@@ -145,7 +145,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       return d;
     };
 
-    // === CINEMATIC THEME-ADAPTIVE LIGHTING ===
+
     const hemi = new THREE.HemisphereLight(
       worldPalette.hemiSky,
       worldPalette.hemiGround,
@@ -171,7 +171,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     const streetPointLights: THREE.PointLight[] = [];
     const lampBulbMats: THREE.MeshBasicMaterial[] = [];
 
-    // === GROUND: THEME-ADAPTIVE PLAZA + AVENUES + SIDEWALKS ===
+
     const ground = new THREE.Mesh(
       track(new THREE.PlaneGeometry(240, 240)),
       track(new THREE.MeshStandardMaterial({ color: worldPalette.groundColor, roughness: 0.9 }))
@@ -204,7 +204,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       scene.add(pad);
     }
 
-    // Main North-South Avenue & East-West Avenue
+
     const nsRoad = new THREE.Mesh(track(new THREE.PlaneGeometry(8.5, 118)), asphaltMat);
     nsRoad.rotation.x = -Math.PI / 2;
     nsRoad.position.set(0, 0.02, 0);
@@ -217,13 +217,13 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     ewRoad.receiveShadow = true;
     scene.add(ewRoad);
 
-    // Outer Ring Road connecting districts
+
     const ring = new THREE.Mesh(track(new THREE.RingGeometry(36, 42, 48)), asphaltMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(0, 0.015, 0);
     scene.add(ring);
 
-    // White crosswalk & center dashes
+
     for (let z = -42; z <= 42; z += 5.5) {
       const dash = new THREE.Mesh(track(new THREE.PlaneGeometry(0.28, 2.5)), stripeMat);
       dash.rotation.x = -Math.PI / 2;
@@ -237,7 +237,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       scene.add(dash);
     }
 
-    // Central Town Fountain Roundabout (QR Hub!)
+
     const fountainBase = new THREE.Mesh(
       track(new THREE.CylinderGeometry(3.2, 3.5, 0.55, 20)),
       track(new THREE.MeshStandardMaterial({ color: 0xeae1d0, roughness: 0.7 }))
@@ -252,7 +252,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     fountainWater.position.set(0, 0.42, 0);
     scene.add(fountainWater);
 
-    // === SHARED URBAN STREETLAMPS (react to CITY BLACKOUT!) ===
+
     const poleMat = track(new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.45, metalness: 0.5 }));
     const lampSpots: Array<[number, number]> = [
       [-6, 18], [6, 18], [-6, 32], [6, 32],
@@ -279,10 +279,10 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       }
     });
 
-    // === THEME-EXCLUSIVE SHOWCASE PROPS (Tech Computers/Racks | Club DJ/Lasers | Festival Lights) ===
+
     const themeShowcase = buildThemeShowcaseProps(scene, worldPalette.mode, lampSpots, track);
 
-    // === REALISTIC MULTI-TIER PINE & BOULEVARD CANOPY TREES ===
+
     const pineSpots: Array<[number, number, number]> = [
       [-16, 18, 1.05], [16, 18, 0.98], [-19, 28, 1.15], [19, 28, 1.1],
       [-7, 36, 0.95], [7, 36, 1.02], [-28, -16, 1.12], [28, -16, 1.08],
@@ -300,7 +300,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       scene.add(buildCanopyTree(tx, tz, sc, worldPalette.mode, track));
     });
 
-    // === CYCLING TRAFFIC LIGHT AT CENTRAL INTERSECTION ===
+
     const tPost = new THREE.Mesh(track(new THREE.CylinderGeometry(0.12, 0.14, 4.6, 8)), poleMat);
     tPost.position.set(5.2, 2.3, 6.2);
     scene.add(tPost);
@@ -317,8 +317,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     grnL.position.set(5.2, 3.88, 6.45);
     scene.add(grnL);
 
-    // === DISTRICT 1: CHRISTMAS WINTER STREET ===
-    // Giant decorated Christmas Tree
+
     const treeG = new THREE.Group();
     treeG.position.set(0, 0.08, 22);
     const trunk = new THREE.Mesh(track(new THREE.CylinderGeometry(0.6, 0.8, 2.0, 8)), track(new THREE.MeshStandardMaterial({ color: 0x5b3b24 })));
@@ -337,7 +336,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     );
     treeStar.position.y = 9.0;
     treeG.add(treeStar);
-    // Warm ornaments
+
     [0xe0534a, 0xe8b84b, 0xfaf3e8, 0xee7b30].forEach((c, idx) => {
       const mat = track(new THREE.MeshBasicMaterial({ color: c }));
       for (let k = 0; k < 5; k++) {
@@ -350,7 +349,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     });
     scene.add(treeG);
 
-    // Wooden Christmas Market Chalets
+
     const chaletWallMat = track(new THREE.MeshStandardMaterial({ color: 0x6b4428, roughness: 0.85 }));
     const burgundyMat = track(new THREE.MeshStandardMaterial({ color: 0x6e2233, roughness: 0.7 }));
     const snowMat = track(new THREE.MeshStandardMaterial({ color: 0xf7f2ea, roughness: 0.7 }));
@@ -367,13 +366,13 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       const dusting = new THREE.Mesh(track(new THREE.BoxGeometry(5.3, 0.16, 3.9)), snowMat);
       dusting.position.set(cx, 3.78, cz);
       scene.add(dusting);
-      // Warm storefront window
+
       const win = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 1.35, 0.12)), track(new THREE.MeshBasicMaterial({ color: 0xffd78a })));
       win.position.set(cx, 1.8, cz + 1.84);
       scene.add(win);
     });
 
-    // Outdoor Turquoise Ice Skating Rink
+
     const rink = new THREE.Mesh(
       track(new THREE.CylinderGeometry(5.2, 5.2, 0.14, 24)),
       track(new THREE.MeshStandardMaterial({ color: 0x8fd3dc, roughness: 0.12, metalness: 0.18 }))
@@ -381,7 +380,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     rink.position.set(-10, 0.15, 33);
     scene.add(rink);
 
-    // === DISTRICT 2: HACKATHON CAMPUS (MODERN GLASS ARCHITECTURE) ===
+
     const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x4b7482, roughness: 0.18, metalness: 0.65 }));
     const concreteMat = track(new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.8 }));
     const hackTower = new THREE.Mesh(track(new THREE.BoxGeometry(9.6, 13.5, 8.6)), glassMat);
@@ -389,13 +388,13 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     hackTower.castShadow = true;
     hackTower.receiveShadow = true;
     scene.add(hackTower);
-    // Horizontal concrete slab floors
+
     [3.2, 6.4, 9.6, 13.5].forEach((fy) => {
       const slab = new THREE.Mesh(track(new THREE.BoxGeometry(10.2, 0.55, 9.2)), concreteMat);
       slab.position.set(38, fy, -2);
       scene.add(slab);
     });
-    // Campus Emerald accent sign
+
     const hackSign = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.35, 1.4, 7.0)),
       track(new THREE.MeshBasicMaterial({ color: 0x208b64 }))
@@ -403,7 +402,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     hackSign.position.set(32.9, 10.8, -2);
     scene.add(hackSign);
 
-    // Food Truck (Mustard Yellow!)
+
     const truck = new THREE.Mesh(
       track(new THREE.BoxGeometry(6.0, 3.0, 2.8)),
       track(new THREE.MeshStandardMaterial({ color: 0xe8b84b, roughness: 0.45 }))
@@ -412,7 +411,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     truck.castShadow = true;
     scene.add(truck);
 
-    // === DISTRICT 3: COLLEGE FEST STREET (CONCERT STAGE & GRAFFITI WALLS) ===
+
     const stageDeck = new THREE.Mesh(track(new THREE.BoxGeometry(8.5, 1.2, 12)), track(new THREE.MeshStandardMaterial({ color: 0x24262b })));
     stageDeck.position.set(-39, 0.6, 0);
     stageDeck.castShadow = true;
@@ -423,7 +422,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     );
     festBackdrop.position.set(-42.5, 4.0, 0);
     scene.add(festBackdrop);
-    // Sweeping festival stage beams
+
     const stageBeamL = new THREE.Mesh(
       track(new THREE.ConeGeometry(2.8, 13, 12, 1, true)),
       track(new THREE.MeshBasicMaterial({ color: 0xff8c42, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }))
@@ -439,7 +438,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     stageBeamR.rotation.z = -0.5;
     scene.add(stageBeamR);
 
-    // === DISTRICT 4: WINTER NIGHT MARKET (BONFIRE LOUNGE & STEAM) ===
+
     const nmCafe = new THREE.Mesh(
       track(new THREE.BoxGeometry(8.0, 5.6, 5.6)),
       track(new THREE.MeshStandardMaterial({ color: 0x8f4b3e, roughness: 0.8 }))
@@ -457,7 +456,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     nmFlame.position.set(-24, 1.35, -27);
     scene.add(nmFlame);
 
-    // Rising steam puffs above food truck & bonfire
+
     const steamMat = track(new THREE.MeshBasicMaterial({ color: 0xfff8ef, transparent: true, opacity: 0.45 }));
     const steamPuffs: THREE.Mesh[] = [];
     for (let i = 0; i < 6; i++) {
@@ -467,7 +466,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       scene.add(puff);
     }
 
-    // === DISTRICT 5: MYSTERY QUARTER (BRICK ALLEYS & CLUE DROP) ===
+
     const brickDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x5c363e, roughness: 0.88 }));
     const mBlockA = new THREE.Mesh(track(new THREE.BoxGeometry(7.2, 8.2, 6.0)), brickDarkMat);
     mBlockA.position.set(32, 4.1, -34);
@@ -485,7 +484,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     clueScrollMesh.position.set(24, 1.8, -28);
     scene.add(clueScrollMesh);
 
-    // === DISTRICT 6: GRAND REVEAL PLAZA + LIVE JUMBOTRON SCREEN ===
+
     const jumbotronCanvas = document.createElement('canvas');
     jumbotronCanvas.width = 512;
     jumbotronCanvas.height = 256;
@@ -504,7 +503,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     jScreen.position.set(0, 5.2, -32.5);
     scene.add(jScreen);
 
-    // === REALISTIC ARCHITECTURAL CITY BLOCKS & DISTANT SKYLINE (lit window grids, penthouses, spires!) ===
+
     [
       [-55, -20, 12, 24, 12], [-56, 18, 11, 20, 14],
       [56, -18, 12, 26, 12], [56, 22, 11, 18, 12],
@@ -515,7 +514,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       scene.add(buildDetailedBuilding(bx, bz, bw, bh, bd, worldPalette.mode, i + 3, track));
     });
 
-    // === MOVING STYLIZED CARS + FESTIVAL SHUTTLE BUS ===
+
     interface Vehicle { group: THREE.Group; angle: number; speed: number; radius: number; }
     const vehicles: Vehicle[] = [];
     const carColors = [0xe0534a, 0xe8b84b, 0x208b64, 0xfaf3e8, 0xee7b30];
@@ -536,7 +535,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         cab.position.y = 1.5;
         vg.add(cab);
       }
-      // Headlights
+
       const hlMat = track(new THREE.MeshBasicMaterial({ color: 0xfff6c2 }));
       [-0.55, 0.55].forEach((hx) => {
         const hl = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.16, 0.08)), hlMat);
@@ -552,7 +551,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       scene.add(vg);
     }
 
-    // === LIGHT FESTIVE SNOWFALL ===
+
     const snowCount = 150;
     const snowPos = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
@@ -575,7 +574,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     );
     scene.add(snow);
 
-    // === FIREWORKS BURST POOL (ACTIVE DURING FESTIVAL SURPRISE / REVEAL) ===
+
     const fwCount = 60;
     const fwPos = new Float32Array(fwCount * 3);
     const fwVel: Array<[number, number, number]> = [];
@@ -595,7 +594,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     scene.add(fwPts);
     let fwAge = 10;
 
-    // === PLAYABLE GEN-Z 3D AVATAR ===
+
     const myChar = buildArticulatedAvatar3D(myAvatar, {
       label: myCodename,
       isImpostor: myRole === 'IMPOSTOR',
@@ -603,7 +602,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     myChar.root.position.set(PLAYER_SPAWN.x, 0, PLAYER_SPAWN.z);
     scene.add(myChar.root);
 
-    // === REAL CONNECTED PEER PLAYERS ONLY (ZERO FAKE BOTS) ===
+
     const peerChars = new Map<string, { char: ArticulatedAvatar3D; data: WorldPeerPlayer }>();
     const syncPeers = () => {
       const active = peersRef.current.filter((p) => p.status !== 'DROPPED');
@@ -632,7 +631,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     };
     syncPeers();
 
-    // === CONTROLS ===
+
     const keys = new Set<string>();
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -667,7 +666,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
     window.addEventListener('pointerup', onPtrUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
 
-    // State vars
+
     let px = PLAYER_SPAWN.x;
     let pz = PLAYER_SPAWN.z;
     let py = 0;
@@ -709,7 +708,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
 
       if (t - lastPeerSync > 1.2) { lastPeerSync = t; syncPeers(); }
 
-      // Moving city vehicles around outer ring avenue
+
       for (const v of vehicles) {
         v.angle += v.speed * dt;
         const vx = Math.cos(v.angle) * v.radius;
@@ -718,13 +717,13 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         v.group.rotation.y = -v.angle;
       }
 
-      // Cycling traffic light (6s cycle)
+
       const tlPhase = Math.floor(t / 2.2) % 3;
       (redL.material as THREE.MeshBasicMaterial).color.setHex(tlPhase === 0 ? 0xff453a : 0x3b1b1a);
       (ambL.material as THREE.MeshBasicMaterial).color.setHex(tlPhase === 1 ? 0xffc43d : 0x3b3018);
       (grnL.material as THREE.MeshBasicMaterial).color.setHex(tlPhase === 2 ? 0x30d158 : 0x163320);
 
-      // Blackout chaos effect on streetlights
+
       const isBlackout = chaosRef.current?.id === 'blackout';
       streetPointLights.forEach((pt, idx) => {
         pt.intensity = isBlackout ? 2.5 + Math.sin(t * 14 + idx) * 1.8 : worldPalette.lampIntensity;
@@ -734,10 +733,10 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       sun.intensity = isBlackout ? 0.45 : worldPalette.sunIntensity;
       hemi.intensity = isBlackout ? 0.3 : worldPalette.hemiIntensity;
 
-      // Live theme-specific showcase animations (holograms / club equalizer & lasers / lanterns)
+
       themeShowcase.update(t, dt);
 
-      // Steam puffs rising
+
       steamPuffs.forEach((puff, i) => {
         puff.position.y += dt * 1.1;
         if (puff.position.y > 7.5) puff.position.y = 3.2;
@@ -745,11 +744,11 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         void i;
       });
 
-      // Stage beam sweep
+
       stageBeamL.rotation.z = -0.5 + Math.sin(t * 1.4) * 0.28;
       stageBeamR.rotation.z = -0.5 + Math.cos(t * 1.2) * 0.28;
 
-      // Clue drop spin
+
       const scrollGot = scrollsRef.current.includes('st-mystery-scroll');
       clueScrollMesh.visible = !scrollGot;
       if (!scrollGot) {
@@ -757,7 +756,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         clueScrollMesh.position.y = 1.7 + Math.sin(t * 3) * 0.25;
       }
 
-      // Live Jumbotron Screen Canvas update
+
       const chaosNow = chaosRef.current;
       const headTxt = chaosNow ? chaosNow.headline : screenTextRef.current;
       const subTxt = chaosNow ? chaosNow.screenMessage : worldPalette.jumbotronSub;
@@ -769,7 +768,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         jTex.needsUpdate = true;
       }
 
-      // Fireworks trigger during festival surprise or reveal mode
+
       if (chaosNow?.id === 'festival_surprise' || modeRef.current === 'reveal') {
         if (fwAge > 3.2) {
           fwAge = 0;
@@ -795,7 +794,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         (fwPts.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - fwAge / 3.0);
       }
 
-      // Theme particles (snow / rising tech data / club sparks / embers)
+
       const sAttr = snowGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < snowCount; i++) {
         let sy = sAttr.getY(i) - dt * worldPalette.particleSpeed;
@@ -805,7 +804,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
       }
       sAttr.needsUpdate = true;
 
-      // External teleport / jump / emote triggers
+
       if (teleportRef && teleportRef.current.seq !== lastTeleportSeq) {
         lastTeleportSeq = teleportRef.current.seq;
         px = teleportRef.current.x;
@@ -822,7 +821,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         emoteUntil = t + 2.4;
       }
 
-      // === PLAYER MOVEMENT ===
+
       let mx = 0, mz = 0, running = false;
       if (modeRef.current === 'explore') {
         if (keys.has('w') || keys.has('arrowup')) mz -= 1;
@@ -883,7 +882,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         pi++;
       }
 
-      // District change detection
+
       if (modeRef.current === 'explore') {
         const dNow = detectDistrict(px, pz);
         if (dNow.id !== lastDistrictId) {
@@ -916,7 +915,7 @@ export const CityWorld3D: React.FC<CityWorld3DProps> = ({
         }
       }
 
-      // Camera framing
+
       if (modeRef.current === 'title') {
         const a = t * 0.12;
         camera.position.set(Math.sin(a) * 52, 22 + Math.sin(t * 0.25) * 2, Math.cos(a) * 52);

@@ -5,7 +5,7 @@ interface VirtualJoystickProps {
   size?: number;
 }
 
-/** Smooth touch & pointer virtual thumbstick writing straight to a ref (zero React re-renders per frame!). */
+
 export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({ inputRef, size = 104 }) => {
   const baseRef = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });

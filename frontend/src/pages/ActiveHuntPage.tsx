@@ -36,11 +36,7 @@ function formatTimer(ms: number): string {
   return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 }
 
-/**
- * PAIR AFFAIR 2.0 — URBAN GEN-Z RPG COMPANION
- * Live 6-district city + floating world-space typography + district fast-travel
- * + physical-first QR handshake + unexpected Chaos Events + continuous soundtrack!
- */
+
 export const ActiveHuntPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
   const roomCode = code.toUpperCase();
@@ -74,14 +70,14 @@ export const ActiveHuntPage: React.FC = () => {
     return () => window.clearInterval(id);
   }, [roomCode, syncFromMock]);
 
-  // Dismiss district floating slogan after 3.2s
+
   useEffect(() => {
     if (!districtBanner) return;
     const t = window.setTimeout(() => setDistrictBanner(null), 3200);
     return () => window.clearTimeout(t);
   }, [districtBanner]);
 
-  // Controlled Chaos Event Scheduler (never interrupts QR scanner!)
+
   const triggerChaos = (event?: ChaosEvent) => {
     const picked = event || CHAOS_EVENTS[chaosIndexRef.current % CHAOS_EVENTS.length];
     chaosIndexRef.current += 1;
@@ -102,7 +98,7 @@ export const ActiveHuntPage: React.FC = () => {
       }
     }, 65_000);
     return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [scannerOpen, journalOpen]);
 
   const peers: WorldPeerPlayer[] = useMemo(() => {
@@ -200,7 +196,7 @@ export const ActiveHuntPage: React.FC = () => {
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-hidden select-none">
-      {/* FULL-SCREEN LIVING 6-DISTRICT URBAN CITY */}
+
       <CityWorld3D
         mode="explore"
         themeId={state.themeId}
@@ -223,7 +219,7 @@ export const ActiveHuntPage: React.FC = () => {
         onNearbyPeerChange={setNearbyPeer}
       />
 
-      {/* TOP-LEFT: Floating Identity Typography */}
+
       <div className="fixed top-3 left-3 z-20 flex items-center gap-2">
         <div
           className="urban-pill rounded-full px-3 py-1.5 flex items-center gap-2"
@@ -239,7 +235,7 @@ export const ActiveHuntPage: React.FC = () => {
         </div>
       </div>
 
-      {/* TOP-RIGHT: Live Count + 20:00 Timer + Audio Mixer */}
+
       <div className="fixed top-3 right-3 z-20 flex items-center gap-1.5">
         <div className="urban-pill rounded-full px-2.5 py-1.5 font-mono text-[11px] font-bold inline-flex items-center gap-1">
           <Users className="w-3 h-3 text-[#2FA6A8]" /> {state.lobbyCount}
@@ -250,7 +246,7 @@ export const ActiveHuntPage: React.FC = () => {
         <AudioControlPill />
       </div>
 
-      {/* DISTRICT FAST-TRAVEL STRIP (physical-first: explore instantly without forced walking!) */}
+
       <div className="fixed top-14 left-3 right-3 z-20 flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
         {DISTRICTS.map((d) => {
           const active = activeDistrict.id === d.id;
@@ -271,7 +267,7 @@ export const ActiveHuntPage: React.FC = () => {
         })}
       </div>
 
-      {/* FLOATING WORLD-SPACE DISTRICT ENTRY TYPOGRAPHY (no boxy popup!) */}
+
       <AnimatePresence>
         {districtBanner && !activeChaos && (
           <motion.div
@@ -291,7 +287,7 @@ export const ActiveHuntPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* LIVE CHAOS EVENT FLOATING ANNOUNCEMENT */}
+
       <AnimatePresence>
         {activeChaos && (
           <motion.div
@@ -317,7 +313,7 @@ export const ActiveHuntPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* LEFT SIDE COMPACT ACTION ICONS */}
+
       <div className="fixed left-3 top-[102px] z-20 flex flex-col gap-1.5">
         <button
           type="button"
@@ -372,7 +368,7 @@ export const ActiveHuntPage: React.FC = () => {
         )}
       </div>
 
-      {/* CONTEXTUAL INTERACT PROMPT */}
+
       <AnimatePresence>
         {(nearbyStation || nearbyPeer) && (
           <motion.button
@@ -389,7 +385,7 @@ export const ActiveHuntPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* BOTTOM-LEFT: Mobile Joystick */}
+
       <div className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1">
         <VirtualJoystick inputRef={joystickRef} size={94} />
         <span className="hidden sm:inline font-mono text-[9px] uppercase tracking-wider text-[#FAF3E8]/80 drop-shadow">
@@ -397,7 +393,7 @@ export const ActiveHuntPage: React.FC = () => {
         </span>
       </div>
 
-      {/* BOTTOM-RIGHT: Sleek Urban Action Controls (QR Primary!) */}
+
       <div className="fixed bottom-5 right-4 z-20 flex flex-col items-end gap-2">
         <div className="flex items-center gap-2">
           <button
@@ -430,7 +426,7 @@ export const ActiveHuntPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Slide-in Mission Objective Drawer */}
+
       <AnimatePresence>
         {journalOpen && (
           <motion.div

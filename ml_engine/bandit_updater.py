@@ -1,5 +1,3 @@
-"""3-Head fusion weights, Gaussian social-battery scoring, and Contextual LinUCB Bandit."""
-
 from __future__ import annotations
 
 import math
@@ -9,7 +7,7 @@ import numpy as np
 
 ENERGY_SIGMA = 1.5
 
-# Prior weights (alpha=vibe, beta=skill complementarity, gamma=energy) by intent_mode.
+
 INTENT_WEIGHT_TABLE: dict[str, tuple[float, float, float]] = {
     "hackathon teammate": (0.25, 0.55, 0.20),
     "co-founder": (0.25, 0.55, 0.20),
@@ -30,19 +28,19 @@ def _canonical_intent(intent_mode: str | None) -> str:
 
 
 def get_intent_weights(intent_mode: str | None) -> tuple[float, float, float]:
-    """Return prior (alpha, beta, gamma) adapted to the player's intent_mode."""
+
     canon = _canonical_intent(intent_mode)
     return INTENT_WEIGHT_TABLE.get(canon, DEFAULT_WEIGHTS)
 
 
 def compute_energy_score(e1: float | int, e2: float | int, sigma: float = ENERGY_SIGMA) -> float:
-    """Gaussian RBF similarity for social_battery (1..5) with sigma=1.5."""
+
     diff = float(e1) - float(e2)
     return float(math.exp(-(diff * diff) / (2.0 * sigma * sigma)))
 
 
 def compute_energy_matrix(players: list[dict[str, Any]], sigma: float = ENERGY_SIGMA) -> np.ndarray:
-    """Compute symmetric NxN energy compatibility matrix."""
+
     n = len(players)
     if n == 0:
         return np.zeros((0, 0), dtype=np.float32)
@@ -57,11 +55,7 @@ def compute_energy_matrix(players: list[dict[str, Any]], sigma: float = ENERGY_S
 
 
 class ContextualLinUCBBandit:
-    """Contextual LinUCB Ridge Bandit over 3-head features [S_vibe, S_comp, S_energy] per intent.
 
-    Maintains A_m = lambda*I_3 + sum(x x^T) and b_m = lambda*theta_prior + sum(r * x),
-    yielding posterior theta_hat = A_m^{-1} b_m and UCB score theta_hat^T x + alpha_ucb * sqrt(x^T A^{-1} x).
-    """
 
     def __init__(self, reg_lambda: float = 2.0, ucb_alpha: float = 0.08) -> None:
         self.reg_lambda = reg_lambda
@@ -77,7 +71,7 @@ class ContextualLinUCBBandit:
             self.b[intent_key] = self.reg_lambda * prior
 
     def update(self, intent_mode: str | None, feature_vec: np.ndarray, reward: float) -> None:
-        """Observe feedback (mutual Keep=1.0, one-sided=0.35, rejected=0.0) for edge feature x."""
+
         canon = _canonical_intent(intent_mode)
         self._ensure_arm(canon)
         x = np.asarray(feature_vec, dtype=np.float64).reshape(3)
@@ -86,7 +80,7 @@ class ContextualLinUCBBandit:
         self.updates += 1
 
     def theta(self, intent_mode: str | None) -> np.ndarray:
-        """Return normalized posterior weight vector [alpha, beta, gamma] for an intent mode."""
+
         canon = _canonical_intent(intent_mode)
         self._ensure_arm(canon)
         raw_theta = np.linalg.solve(self.A[canon], self.b[canon])
@@ -94,7 +88,7 @@ class ContextualLinUCBBandit:
         return clipped / float(np.sum(clipped))
 
     def score_pair(self, intent_a: str | None, intent_b: str | None, feature_vec: np.ndarray) -> float:
-        """Score pair (i, j) with symmetric LinUCB expectation + exploration bonus."""
+
         x = np.asarray(feature_vec, dtype=np.float64).reshape(3)
         scores: list[float] = []
         for intent in (intent_a, intent_b):
@@ -108,7 +102,7 @@ class ContextualLinUCBBandit:
         return float(np.clip(0.5 * sum(scores), 0.0, 1.0))
 
     def telemetry(self) -> dict[str, Any]:
-        """Export learned weights per active intent mode for War-Room logs."""
+
         return {
             "updates": self.updates,
             "learned_thetas": {
@@ -125,7 +119,7 @@ def fuse_edge_weights(
     energy_matrix: np.ndarray,
     round_feedback: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Compute final edge weight matrix W(i,j) using Contextual LinUCB over 3-head features."""
+
     n = len(players)
     weight_matrix = np.zeros((n, n), dtype=np.float32)
     bandit = ContextualLinUCBBandit()

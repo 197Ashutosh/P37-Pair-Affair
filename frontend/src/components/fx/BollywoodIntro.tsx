@@ -11,7 +11,7 @@ interface BollywoodIntroProps {
   onComplete: () => void;
 }
 
-/** Sunlit warm festival cinema entrance — dramatic, playful, joyful! */
+
 export const BollywoodIntro: React.FC<BollywoodIntroProps> = ({
   codename,
   eventLabel,

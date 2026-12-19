@@ -19,7 +19,7 @@ export const ThemeBackdrop: React.FC<ThemeBackdropProps> = ({ theme, moodOverrid
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none">
-      {/* Bright sunlit storybook sky-to-cream backdrop */}
+
       <div
         className="absolute inset-0 transition-colors duration-500"
         style={{
@@ -29,7 +29,7 @@ export const ThemeBackdrop: React.FC<ThemeBackdropProps> = ({ theme, moodOverrid
         }}
       />
 
-      {/* Soft painted clouds */}
+
       {FLUFFY_PUFFS.map((c) => (
         <motion.div
           key={c.id}
@@ -40,7 +40,7 @@ export const ThemeBackdrop: React.FC<ThemeBackdropProps> = ({ theme, moodOverrid
         />
       ))}
 
-      {/* Gentle bottom green rolling hills silhouette */}
+
       <svg
         viewBox="0 0 1200 180"
         preserveAspectRatio="none"
@@ -50,7 +50,7 @@ export const ThemeBackdrop: React.FC<ThemeBackdropProps> = ({ theme, moodOverrid
         <path d="M0 140 Q300 65 650 125 T1200 95 L1200 180 L0 180 Z" fill="#1FAF73" />
       </svg>
 
-      {/* Festive top bunting lights */}
+
       <svg viewBox="0 0 600 36" className="absolute top-0 inset-x-0 w-full h-9 opacity-85" preserveAspectRatio="none">
         <path d="M0 8 Q150 28 300 10 T600 12" fill="none" stroke="#593822" strokeWidth="2" opacity="0.45" />
         {[35, 95, 155, 215, 275, 335, 395, 455, 515, 575].map((x, idx) => (

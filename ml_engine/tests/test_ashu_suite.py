@@ -1,5 +1,3 @@
-"""Comprehensive pytest suite and latency benchmarks for Ashu's ML Engine, Graph Solver, and FastAPI."""
-
 from __future__ import annotations
 
 import os
@@ -12,27 +10,27 @@ from fastapi.testclient import TestClient
 os.environ["OFFLINE_FALLBACK"] = "true"
 os.environ["LOCAL_IN_MEMORY"] = "true"
 
-from backend.main import _get_demo_bots, app  # noqa: E402
-from ml_engine.bandit_updater import (  # noqa: E402
+from backend.main import _get_demo_bots, app
+from ml_engine.bandit_updater import (
     ContextualLinUCBBandit,
     compute_energy_matrix,
     compute_energy_score,
     fuse_edge_weights,
 )
-from ml_engine.complementarity_model import (  # noqa: E402
+from ml_engine.complementarity_model import (
     compute_complementarity_matrix,
     score_complementarity,
     train_and_save_model,
 )
-from ml_engine.embeddings import EMBEDDING_DIM, compute_vibe_matrix, embed_player_vibe  # noqa: E402
-from ml_engine.graph_solver import (  # noqa: E402
+from ml_engine.embeddings import EMBEDDING_DIM, compute_vibe_matrix, embed_player_vibe
+from ml_engine.graph_solver import (
     assign_roles_with_outlier_impostors,
     generate_set_cover_clues,
     heal_dropped_player,
     heal_dropped_players_batch,
     solve_round_matching,
 )
-from ml_engine.strands_agents import (  # noqa: E402
+from ml_engine.strands_agents import (
     SaboteurHandlerAgent,
     SpymasterAgent,
     sanitize_no_pii,
@@ -123,7 +121,7 @@ def test_embeddings_and_contextual_linucb_bandit() -> None:
     assert compute_energy_score(3, 3) == pytest.approx(1.0)
     assert compute_energy_score(1, 5) < 0.15
 
-    # Verify LinUCB posterior updates meaningfully from Round 1 mutual Keep Signals.
+
     bandit = ContextualLinUCBBandit()
     theta_before = bandit.theta("Hackathon Teammate").copy()
     for _ in range(5):
@@ -186,7 +184,7 @@ def test_graph_solver_blossom_outlier_setcover_and_augmenting_path_auto_heal() -
     clues = generate_set_cover_clues(players, roles["impostor_ids"])
     assert len(clues) >= 3
 
-    # Test 2-player batch dropout Auto-Heal: must preserve degree-1 invariant, high optimality, and <80ms.
+
     non_wild = [e for e in r1["edges"] if not e["is_wildcard"]]
     drop_two = [non_wild[0]["player_a"], non_wild[1]["player_a"]]
     heal_res = heal_dropped_players_batch(
@@ -207,7 +205,7 @@ def test_graph_solver_blossom_outlier_setcover_and_augmenting_path_auto_heal() -
     assert heal_res["preserved_pairs_pct"] >= 70.0
     assert heal_res["optimality_ratio"] >= 0.85
 
-    # Single drop backward-compatibility check.
+
     single_res = heal_dropped_player(non_wild[2]["player_a"], r1["edges"], players, weight_mat, player_ids)
     assert single_res["healed"] is True and single_res["heal_ms"] < 80.0
 
@@ -271,7 +269,7 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     assert seed_res.status_code == 200
     assert seed_res.json()["lobby_count"] == 21
 
-    # Round 1 Launch (verify timer_end_ts is in milliseconds for JS Date.now() diff).
+
     launch_r1 = client.post(f"/rooms/{code}/launch", json={"round_num": 1})
     assert launch_r1.status_code == 200
     r1_data = launch_r1.json()
@@ -279,7 +277,7 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     assert r1_data["missions"][0]["timer_end_ts"] > 1_700_000_000_000
     edges = r1_data["edges"]
 
-    # Handshake via PAIR-AFFAIR QR string & Mutual Keep Signal on edge 0.
+
     e0 = edges[0]
     hs = client.post(
         f"/rooms/{code}/handshake",
@@ -299,7 +297,7 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     assert pl_a.status_code == 200 and pl_a.json()["mutual_lock_hidden"] is True
     assert pl_b.status_code == 200
 
-    # One-sided Keep Signal on edge 1 (must remain LOCKED by Cedar!).
+
     e1 = edges[1]
     client.post(f"/rooms/{code}/handshake", json={"player_id": e1["player_a"], "partner_pin_or_qr": e1["pin_4digit"]})
     client.post(
@@ -311,16 +309,16 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
         json={"edge_id": e1["edge_key"], "player_id": e1["player_b"], "answer": "x", "keep_signal": False, "plant_poison": False},
     )
 
-    # Round 2 Launch with LinUCB feedback + 4-person squads.
+
     launch_r2 = client.post(f"/rooms/{code}/launch", json={"round_num": 2})
     assert launch_r2.status_code == 200
     assert launch_r2.json()["bandit_telemetry"]["updates"] > 0
 
-    # Signal Jam, Auto-Heal Drop 2 Players, Cedar Prompt-Injection Test.
+
     jam = client.post(f"/rooms/{code}/signal-jam")
     assert jam.status_code == 200 and jam.json()["active"] is True
 
-    # HostWarRoomPage sends {} for [2. Trigger Auto-Heal].
+
     drop = client.post(f"/rooms/{code}/drop-player", json={})
     assert drop.status_code == 200
     drop_data = drop.json()
@@ -332,7 +330,7 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
     assert cedar.status_code == 200
     assert cedar.json()["decision"] == "DENY"
 
-    # HostWarRoomPage triggers tribunal via HOST_TRIGGER, then real player votes.
+
     host_trig = client.post(f"/rooms/{code}/vote", json={"voter_id": "HOST_TRIGGER", "accused_ids": []})
     assert host_trig.status_code == 200 and host_trig.json()["tribunal_started"] is True
 
@@ -366,7 +364,7 @@ def test_fastapi_end_to_end_contract_rounds_and_guards() -> None:
 
 @pytest.mark.parametrize("n_players,expected_impostors", [(2, 0), (3, 1), (6, 1)])
 def test_small_room_edge_cases_and_impostor_sabotage(n_players: int, expected_impostors: int) -> None:
-    """Ensure small lobbies (2, 3, 6 players) match cleanly and impostors get bluff tips + poison clues."""
+
     client = TestClient(app)
     code = client.post("/rooms", json={"host_name": "Ashu", "event_theme": "Tech & Build"}).json()["room_code"]
     pids: list[str] = []

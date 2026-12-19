@@ -8,17 +8,17 @@ interface CinematicOpeningProps {
   onFinish: () => void;
 }
 
-/** Faded cinema cold-open for PAIR AFFAIR with subtle letterbox bars, atmospheric audio & floating dust. */
+
 export const CinematicOpening: React.FC<CinematicOpeningProps> = ({ accentColor, onFinish }) => {
   const [beat, setBeat] = useState(0);
   const [audioTriggered, setAudioTriggered] = useState(false);
 
   useEffect(() => {
-    // Attempt immediate autoplay-safe cue; user tap guarantees audio unlock on strict browsers.
+
     try {
       soundEngine.playIntroSequence();
     } catch {
-      // ignore autoplay block until user interacts
+
     }
 
     const t1 = window.setTimeout(() => setBeat(1), 1100);
@@ -54,7 +54,7 @@ export const CinematicOpening: React.FC<CinematicOpeningProps> = ({ accentColor,
         background: `radial-gradient(circle at 50% 45%, ${accentColor}22 0%, #090d16 55%, #030508 100%)`,
       }}
     >
-      {/* Subtle drifting atmospheric light motes */}
+
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {Array.from({ length: 18 }).map((_, i) => (
           <motion.span
@@ -85,7 +85,7 @@ export const CinematicOpening: React.FC<CinematicOpeningProps> = ({ accentColor,
         ))}
       </div>
 
-      {/* Top & bottom cinema letterbox bars */}
+
       <motion.div
         initial={{ height: '14vh' }}
         animate={{ height: '8vh' }}
@@ -99,7 +99,7 @@ export const CinematicOpening: React.FC<CinematicOpeningProps> = ({ accentColor,
         className="fixed bottom-0 inset-x-0 bg-black/95 z-10 border-t border-white/5"
       />
 
-      {/* Skip control */}
+
       <button
         type="button"
         onClick={(e) => {
@@ -111,7 +111,7 @@ export const CinematicOpening: React.FC<CinematicOpeningProps> = ({ accentColor,
         Skip <ArrowRight className="w-3.5 h-3.5" />
       </button>
 
-      {/* Center faded movie dialogue beats */}
+
       <div className="relative z-10 px-6 max-w-2xl text-center">
         <AnimatePresence mode="wait">
           {beat === 0 && (
@@ -175,7 +175,7 @@ export const CinematicOpening: React.FC<CinematicOpeningProps> = ({ accentColor,
         </AnimatePresence>
       </div>
 
-      {/* Bottom fade progress bar + audio cue */}
+
       <div className="fixed bottom-[10vh] inset-x-0 z-20 flex flex-col items-center gap-2.5 px-6">
         <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-[#FAF3E8]/55">
           <Volume2 className="w-3.5 h-3.5" /> Tap anywhere to enable cinema sound

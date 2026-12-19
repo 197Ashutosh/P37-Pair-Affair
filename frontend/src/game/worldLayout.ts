@@ -1,9 +1,3 @@
-/**
- * Single source of truth for the colourful 3D Winter Festival Island Archipelago.
- * Used identically for mesh placement, ground height queries, bridge walking,
- * solid building collisions, and interactive RPG quest zones.
- */
-
 export interface IslandDef {
   id: 'arrival' | 'town' | 'bonfire' | 'mystery' | 'lighthouse' | 'stage';
   name: string;
@@ -125,35 +119,35 @@ export const ISLANDS: IslandDef[] = [
 ];
 
 export const BRIDGES: BridgeDef[] = [
-  // Arrival -> Festival Town
+
   { id: 'b-arrival-town', x1: 0, z1: 18, x2: 0, z2: 12.5, width: 4.2, y1: 0.65, y2: 0.82, archHeight: 0.45 },
-  // Town -> Bonfire Plaza
+
   { id: 'b-town-bonfire', x1: -12.5, z1: 2, x2: -15.5, z2: 3, width: 4.0, y1: 0.82, y2: 0.78, archHeight: 0.5 },
-  // Town -> Mystery Island
+
   { id: 'b-town-mystery', x1: 12.5, z1: 1.5, x2: 15.5, z2: 2.2, width: 4.0, y1: 0.82, y2: 0.86, archHeight: 0.5 },
-  // Town -> Matchmaking Lighthouse
+
   { id: 'b-town-lighthouse', x1: 7.5, z1: -10.5, x2: 13.5, z2: -17.5, width: 3.8, y1: 0.82, y2: 1.05, archHeight: 0.6 },
-  // Town -> Grand Reveal Stage
+
   { id: 'b-town-stage', x1: -6.5, z1: -10.5, x2: -10.5, z2: -16.5, width: 4.0, y1: 0.82, y2: 0.95, archHeight: 0.6 },
-  // Lighthouse -> Stage
+
   { id: 'b-lighthouse-stage', x1: 9.5, z1: -24, x2: -4.5, z2: -24, width: 3.4, y1: 1.02, y2: 0.95, archHeight: 0.55 },
 ];
 
 export const OBSTACLES: ObstacleCollider[] = [
-  // Festival Town colorful cottages
+
   { x: -6.5, z: -5.5, radius: 2.5 },
   { x: 6.5, z: -5.0, radius: 2.5 },
   { x: -6.5, z: 6.2, radius: 2.3 },
   { x: 6.8, z: 6.0, radius: 2.2 },
-  // Windmill tower
+
   { x: 0, z: -7.5, radius: 1.8 },
-  // Bonfire pit
+
   { x: -24, z: 4, radius: 1.9 },
-  // Lighthouse tower
+
   { x: 18, z: -24, radius: 2.5 },
-  // Mystery stone pedestal
+
   { x: 25.5, z: -1.5, radius: 1.7 },
-  // Reveal stage arch pillars
+
   { x: -18.5, z: -27, radius: 1.1 },
   { x: -9.5, z: -27, radius: 1.1 },
 ];
@@ -244,27 +238,24 @@ export const QUEST_STATIONS: QuestStationDef[] = [
 export const WATER_Y = -0.35;
 export const PLAYER_SPAWN = { x: 0, z: 28.5, y: 0.65 };
 
-/**
- * Computes exact walkable ground height (Y) at world (x, z) across islands and arched bridges.
- * Returns null if the point is over deep water (player can't walk out past shorelines!).
- */
+
 export function getGroundHeight(x: number, z: number): number | null {
   let bestY: number | null = null;
 
-  // Check islands
+
   for (const isl of ISLANDS) {
     const dx = x - isl.x;
     const dz = z - isl.z;
     const d = Math.hypot(dx, dz);
     if (d <= isl.radius - 0.35) {
-      // Gentle convex hill feel toward the middle
+
       const t = Math.max(0, 1 - d / isl.radius);
       const y = isl.topY + Math.pow(t, 1.4) * 0.28;
       if (bestY === null || y > bestY) bestY = y;
     }
   }
 
-  // Check bridges (projected onto line segment)
+
   for (const b of BRIDGES) {
     const vx = b.x2 - b.x1;
     const vz = b.z2 - b.z1;
@@ -283,9 +274,7 @@ export function getGroundHeight(x: number, z: number): number | null {
   return bestY;
 }
 
-/**
- * Pushes a moving player gently out of solid buildings/trees/lighthouse obstacles.
- */
+
 export function resolveObstacles(x: number, z: number, playerRadius = 0.65): { x: number; z: number } {
   let nx = x;
   let nz = z;

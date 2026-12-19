@@ -28,7 +28,7 @@ function buildSocialHref(handle: string): string {
   return `https://instagram.com/${clean.replace(/^@/, '')}`;
 }
 
-/** Grand Reveal Stage 3D Finale — celebrates on the live sunlit stage island! */
+
 export const DeclassifiedPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
   const roomCode = code.toUpperCase();
@@ -46,7 +46,7 @@ export const DeclassifiedPage: React.FC = () => {
         const res = await api.getDeclassified(roomCode, state.playerId || 'player_you');
         if (active) setData(res);
       } catch {
-        // Keep last state
+
       }
     };
     void load();
@@ -79,13 +79,13 @@ export const DeclassifiedPage: React.FC = () => {
         notify('Result copied — ready to share!', { tone: 'info' });
       }
     } catch {
-      // ignore cancel
+
     }
   };
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-y-auto overflow-x-hidden">
-      {/* LIVE 3D GRAND REVEAL PLAZA BACKGROUND */}
+
       <CityWorld3D
         mode="reveal"
         themeId={state.themeId}
@@ -121,7 +121,7 @@ export const DeclassifiedPage: React.FC = () => {
             </span>
           )}
 
-          {/* Unmasked Impostors */}
+
           <div className="flex flex-wrap justify-center gap-2 pt-1">
             {(data?.impostors || []).map((imp) => (
               <div
@@ -153,7 +153,7 @@ export const DeclassifiedPage: React.FC = () => {
           </div>
         </motion.section>
 
-        {/* Mutual Match Keepsake Cards */}
+
         <section className="space-y-2">
           <div className="game-hud-pill rounded-full px-3.5 py-1 inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#5EEAD4]">
             <HeartHandshake className="w-4 h-4" /> Mutual Connections (Cedar Unlocked)
@@ -208,7 +208,7 @@ export const DeclassifiedPage: React.FC = () => {
           )}
         </section>
 
-        {/* Share / Replay / Leave */}
+
         <div className="grid grid-cols-3 gap-2 pb-6">
           <button
             type="button"

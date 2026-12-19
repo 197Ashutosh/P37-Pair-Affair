@@ -35,5 +35,5 @@ export const NoirDivider: React.FC<{ label?: string; accent?: 'cyan' | 'crimson'
   );
 };
 
-// Backwards-compatible alias without cartoon props
+
 export const PosterDivider = NoirDivider;

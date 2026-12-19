@@ -18,7 +18,7 @@ const HostWarRoomPage = lazy(() =>
   import('./pages/HostWarRoomPage').then((m) => ({ default: m.HostWarRoomPage }))
 );
 
-/** Route guard ensuring players don't accidentally jump into game screens with no room context. */
+
 const RequireSession: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { state } = useGame();
   const { code } = useParams();
@@ -28,7 +28,7 @@ const RequireSession: React.FC<{ children: React.ReactElement }> = ({ children }
   return children;
 };
 
-/** Authority guard routing unauthenticated visitors to the separate Authority Login Gate. */
+
 const RequireAuthority: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { authoritySession } = useGame();
   const { code = 'WINTER' } = useParams();

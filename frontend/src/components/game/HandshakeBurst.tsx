@@ -15,11 +15,7 @@ interface HandshakeBurstProps {
   onComplete: () => void;
 }
 
-/**
- * Exaggerated cinematic handshake burst where both avatars rush together,
- * collide in a golden energy flash, and fuse the secret cipher.
- * Uses a ref for onComplete so parent timer ticks never reset the auto-dismiss timeout.
- */
+
 export const HandshakeBurst: React.FC<HandshakeBurstProps> = ({
   myCodename,
   myAvatar,
@@ -65,7 +61,7 @@ export const HandshakeBurst: React.FC<HandshakeBurstProps> = ({
         Continue <X className="w-3.5 h-3.5" />
       </button>
 
-      {/* Expanding radial energy burst */}
+
       <motion.div
         initial={{ scale: 0.1, opacity: 0 }}
         animate={{ scale: [0.1, 2.6, 3.2], opacity: [0, 0.75, 0] }}
@@ -77,7 +73,7 @@ export const HandshakeBurst: React.FC<HandshakeBurstProps> = ({
         }}
       />
 
-      {/* Two avatars rushing toward center */}
+
       <div className="relative flex items-center justify-center gap-2 my-6 h-32 pointer-events-none">
         <motion.div
           initial={{ x: -120, rotate: -14 }}
@@ -105,7 +101,7 @@ export const HandshakeBurst: React.FC<HandshakeBurstProps> = ({
         </motion.div>
       </div>
 
-      {/* Connected Cipher Lockup */}
+
       <motion.div
         initial={{ y: 18, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}

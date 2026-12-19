@@ -10,31 +10,28 @@ interface SpyArtifact3DProps {
   size?: number;
 }
 
-/**
- * Builds one half (left = -1, right = +1) of a sculpted low-poly cyber-noir Cipher Mask
- * so it can cleanly split and shatter apart during the /declassified/:code finale.
- */
+
 function buildMaskHalfGeometry(side: -1 | 1): THREE.BufferGeometry {
-  // Sculpted half-face vertices (x mirrored by side)
+
   const pts: Array<[number, number, number]> = [
-    [0.0, 1.32, 0.25],     // 0: forehead center
-    [0.42 * side, 1.24, 0.16], // 1: forehead outer
-    [0.82 * side, 0.88, -0.08], // 2: temple
-    [0.0, 0.62, 0.48],     // 3: brow center
-    [0.46 * side, 0.58, 0.36], // 4: brow ridge
-    [0.92 * side, 0.28, -0.06], // 5: cheekbone outer
-    [0.64 * side, 0.08, 0.28], // 6: cheek mid
-    [0.0, 0.12, 0.64],     // 7: nose bridge
-    [0.2 * side, -0.18, 0.58], // 8: nose wing
-    [0.0, -0.34, 0.6],     // 9: nose tip base
-    [0.78 * side, -0.46, -0.04], // 10: jaw outer
-    [0.48 * side, -0.78, 0.24], // 11: jaw mid
-    [0.0, -1.24, 0.34],    // 12: chin point
-    [0.28 * side, -1.04, 0.32], // 13: chin ridge
-    [0.22 * side, 0.34, 0.44], // 14: inner eye corner
+    [0.0, 1.32, 0.25],
+    [0.42 * side, 1.24, 0.16],
+    [0.82 * side, 0.88, -0.08],
+    [0.0, 0.62, 0.48],
+    [0.46 * side, 0.58, 0.36],
+    [0.92 * side, 0.28, -0.06],
+    [0.64 * side, 0.08, 0.28],
+    [0.0, 0.12, 0.64],
+    [0.2 * side, -0.18, 0.58],
+    [0.0, -0.34, 0.6],
+    [0.78 * side, -0.46, -0.04],
+    [0.48 * side, -0.78, 0.24],
+    [0.0, -1.24, 0.34],
+    [0.28 * side, -1.04, 0.32],
+    [0.22 * side, 0.34, 0.44],
   ];
 
-  // Triangle indices (winding flipped based on side for consistent normals)
+
   const tris: Array<[number, number, number]> = [
     [0, 1, 4],
     [0, 4, 3],
@@ -111,7 +108,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     camera.position.set(0, 0.05, 4.3);
 
-    // Palette by variant
+
     const leftColor = variant === 'agent' ? 0x00f0ff : variant === 'impostor' ? 0xff2a5f : 0x00f0ff;
     const rightColor = variant === 'agent' ? 0x00d4e5 : variant === 'impostor' ? 0xff2a5f : 0xff2a5f;
     const coreColor = variant === 'agent' ? 0x00f0ff : variant === 'impostor' ? 0xff2a5f : 0xf59e0b;
@@ -119,10 +116,10 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     const root = new THREE.Group();
     scene.add(root);
 
-    // Disposables registry
+
     const disposables: Array<{ dispose: () => void }> = [];
 
-    // Build Left & Right Cipher Mask halves
+
     const createMaskHalf = (side: -1 | 1, colorHex: number) => {
       const group = new THREE.Group();
       const geo = buildMaskHalfGeometry(side);
@@ -152,7 +149,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
       group.add(new THREE.Mesh(geo, innerWireMat));
       group.add(new THREE.LineSegments(edgesGeo, wireMat));
 
-      // Glowing eye slit blade accent
+
       const eyeGeo = new THREE.BoxGeometry(0.38, 0.06, 0.06);
       const eyeMat = new THREE.MeshBasicMaterial({
         color: colorHex,
@@ -173,7 +170,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     root.add(leftHalf);
     root.add(rightHalf);
 
-    // Inner Rotating Encrypted Core
+
     const coreGroup = new THREE.Group();
     const coreGeo = new THREE.OctahedronGeometry(0.42, 0);
     const coreMat = new THREE.MeshBasicMaterial({
@@ -194,7 +191,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     coreGroup.position.set(0, 0.08, -0.05);
     root.add(coreGroup);
 
-    // Two Orbiting Tactical Cipher Rings
+
     const ring1Geo = new THREE.TorusGeometry(1.56, 0.015, 8, 72);
     const ring1Mat = new THREE.MeshBasicMaterial({
       color: leftColor,
@@ -218,7 +215,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     root.add(ring2);
     disposables.push(ring1Geo, ring1Mat, ring2Geo, ring2Mat);
 
-    // Shatter shards (hidden unless shattered)
+
     const shards: Array<{
       mesh: THREE.Mesh;
       dir: THREE.Vector3;
@@ -248,7 +245,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
       root.add(mesh);
     }
 
-    // Floating Ambient Node Dust
+
     const particleCount = 44;
     const pPositions = new Float32Array(particleCount * 3);
     for (let i = 0; i < particleCount; i++) {
@@ -271,7 +268,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     root.add(points);
     disposables.push(pGeo, pMat);
 
-    // Pointer interaction state
+
     let targetRotX = 0;
     let targetRotY = 0;
     const onPointerMove = (e: PointerEvent) => {
@@ -288,7 +285,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     container.addEventListener('pointermove', onPointerMove);
     container.addEventListener('pointerleave', onPointerLeave);
 
-    // ResizeObserver
+
     const observer = new ResizeObserver(() => {
       const w = container.clientWidth || size;
       const h = container.clientHeight || size;
@@ -298,7 +295,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
     });
     observer.observe(container);
 
-    // Animation loop
+
     let rafId = 0;
     let shatterProgress = 0;
     const clock = new THREE.Clock();
@@ -307,23 +304,23 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
       rafId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      // Smooth pointer tilt + subtle idle float
+
       root.rotation.y += (Math.sin(t * 0.55) * 0.3 + targetRotY - root.rotation.y) * 0.06;
       root.rotation.x += (Math.cos(t * 0.42) * 0.09 + targetRotX - root.rotation.x) * 0.06;
       root.position.y = Math.sin(t * 1.4) * 0.06;
 
-      // Inner core spins briskly
+
       coreGroup.rotation.y = t * 1.35;
       coreGroup.rotation.x = t * 0.72;
       const corePulse = 1 + Math.sin(t * 3.1) * 0.08;
       coreGroup.scale.setScalar(corePulse);
 
-      // Rings & dust drift
+
       ring1.rotation.z = t * 0.32;
       ring2.rotation.z = -t * 0.24;
       points.rotation.y = t * 0.14;
 
-      // Shatter transition for /declassified/:code
+
       const wantShatter = shatteredRef.current;
       shatterProgress += ((wantShatter ? 1 : 0) - shatterProgress) * 0.055;
 
@@ -367,7 +364,7 @@ export const SpyArtifact3D: React.FC<SpyArtifact3DProps> = ({
   }, [variant, size]);
 
   if (webglFailed) {
-    // Graceful vector fallback if WebGL is unavailable
+
     const stroke = variant === 'impostor' ? '#FF2A5F' : '#00F0FF';
     return (
       <div

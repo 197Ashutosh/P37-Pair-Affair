@@ -1,14 +1,8 @@
-"""Deterministic Python guard for the Pair Affair privacy rule.
-
-This function mirrors the Cedar policy but does not parse or evaluate Cedar
-and does not claim enforcement by a Cedar engine.
-"""
-
 _POLICY_ID = "pair_affair_mutual_keep_after_game"
 
 
 def verify_pii_access(context_dict: dict) -> dict:
-    """Allow PII access only after the game and mutual Keep Signal consent."""
+
     deny = {"decision": "DENY", "policy_id": _POLICY_ID}
     if type(context_dict) is not dict:
         return {**deny, "reason": "Malformed privacy context"}

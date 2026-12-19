@@ -1,5 +1,3 @@
-"""Bedrock Titan Text Embeddings V2 + Amazon S3 Vectors integration with offline fallback."""
-
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +17,7 @@ DEFAULT_VECTOR_BUCKET = "pair-affair-vectors"
 DEFAULT_VECTOR_INDEX = "player-vibes"
 TITAN_EMBED_MODEL_ID = "amazon.titan-embed-text-v2:0"
 
-# Lightweight semantic keyword groups so offline fallback preserves real vibe clustering.
+
 _OFFLINE_CONCEPT_BUCKETS: dict[str, tuple[str, ...]] = {
     "anime": ("anime", "manga", "naruto", "one piece", "jjk", "ghibli", "cosplay", "otaku"),
     "music_indie": ("indie", "prateek", "kuhad", "acoustic", "lo-fi", "lofi", "folk", "guitar", "jam"),
@@ -36,12 +34,12 @@ _OFFLINE_CONCEPT_BUCKETS: dict[str, tuple[str, ...]] = {
 
 
 def _is_offline_fallback() -> bool:
-    """Return True only when OFFLINE_FALLBACK is explicitly enabled."""
+
     return os.getenv("OFFLINE_FALLBACK", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _get_aws_region() -> str:
-    """Return the data/vector AWS region (ap-south-1 per team contract)."""
+
     return os.getenv("AWS_REGION", DEFAULT_AWS_REGION)
 
 
@@ -58,7 +56,7 @@ def _get_s3_vectors_client() -> Any:
 
 
 def profile_to_vibe_text(player: dict[str, Any]) -> str:
-    """Format a player profile dictionary into a rich vibe prompt for embedding."""
+
     has_skills = ", ".join(player.get("has_skills") or [])
     wants_skills = ", ".join(player.get("wants_skills") or [])
     return (
@@ -71,12 +69,12 @@ def profile_to_vibe_text(player: dict[str, Any]) -> str:
 
 
 def _offline_local_embedding(text: str, dim: int = EMBEDDING_DIM) -> np.ndarray:
-    """Deterministic 1024-dim L2-normalized float32 vector preserving semantic overlap."""
+
     vec = np.zeros(dim, dtype=np.float32)
     lowered = text.lower()
     tokens = re.findall(r"[a-z0-9]+", lowered)
 
-    # Hash character n-grams + tokens into sparse signed projections.
+
     for tok in tokens:
         digest = hashlib.blake2b(tok.encode("utf-8"), digest_size=16).digest()
         idx_a = int.from_bytes(digest[:4], "little") % dim
@@ -86,7 +84,7 @@ def _offline_local_embedding(text: str, dim: int = EMBEDDING_DIM) -> np.ndarray:
         vec[idx_a] += 1.0 * sign_a
         vec[idx_b] += 0.65 * sign_b
 
-    # Boost shared semantic concept buckets across first 256 dims.
+
     for bucket_idx, (_, keywords) in enumerate(_OFFLINE_CONCEPT_BUCKETS.items()):
         hits = sum(1 for kw in keywords if kw in lowered)
         if hits:
@@ -103,7 +101,7 @@ def _offline_local_embedding(text: str, dim: int = EMBEDDING_DIM) -> np.ndarray:
 
 
 def embed_player_vibe(player: dict[str, Any]) -> np.ndarray:
-    """Generate a 1024-dim float32 embedding using Titan Text Embeddings V2 or offline fallback."""
+
     text = profile_to_vibe_text(player)
     if _is_offline_fallback():
         return _offline_local_embedding(text)
@@ -140,7 +138,7 @@ def upsert_player_vector(
     vector: np.ndarray,
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Store a player's 1024-dim vibe vector into Amazon S3 Vectors (or skip in offline mode)."""
+
     vec_list = np.asarray(vector, dtype=np.float32).tolist()
     vector_key = f"{room_code}#{player_id}"
     meta = {"room_code": room_code, "player_id": player_id}
@@ -178,7 +176,7 @@ def query_similar_players(
     top_k: int = 25,
     local_vectors: dict[str, np.ndarray] | None = None,
 ) -> dict[str, float]:
-    """Query S3 Vectors (or local cosine fallback) for cosine similarities in [0, 1]."""
+
     if _is_offline_fallback() or local_vectors is not None and _is_offline_fallback():
         sims: dict[str, float] = {}
         if local_vectors:
@@ -206,7 +204,7 @@ def query_similar_players(
         other_id = item.get("metadata", {}).get("player_id")
         if not other_id or other_id == player_id:
             continue
-        # S3 Vectors cosine distance = 1 - cosine_similarity in [0, 2].
+
         distance = float(item.get("distance", 1.0))
         cosine_sim = 1.0 - distance
         results[other_id] = float(np.clip((cosine_sim + 1.0) * 0.5, 0.0, 1.0))
@@ -214,7 +212,7 @@ def query_similar_players(
 
 
 def compute_vibe_matrix(room_code: str, players: list[dict[str, Any]]) -> np.ndarray:
-    """Compute symmetric NxN vibe similarity matrix [0, 1] for all players in a room."""
+
     n = len(players)
     if n == 0:
         return np.zeros((0, 0), dtype=np.float32)
@@ -235,10 +233,10 @@ def compute_vibe_matrix(room_code: str, players: list[dict[str, Any]]) -> np.nda
 
     stacked = np.vstack(vectors)
     raw_cos = stacked @ stacked.T
-    # Rescale cosine similarity [-1, 1] -> [0, 1] for downstream bandit fusion.
+
     matrix = np.clip((raw_cos + 1.0) * 0.5, 0.0, 1.0).astype(np.float32)
 
-    # When live S3 Vectors is active, query S3 Vectors per player and refine known neighbors.
+
     if not _is_offline_fallback():
         id_to_idx = {str(p.get("player_id", "")): idx for idx, p in enumerate(players)}
         for i, p in enumerate(players):
@@ -250,7 +248,7 @@ def compute_vibe_matrix(room_code: str, players: list[dict[str, Any]]) -> np.nda
                     if j is not None and i != j:
                         matrix[i, j] = sim_val
                         matrix[j, i] = sim_val
-            except Exception as exc:  # pragma: no cover - live AWS network guard
+            except Exception as exc:
                 logger.warning("S3 Vectors query fallback to local cosine for %s: %s", pid, exc)
 
     np.fill_diagonal(matrix, 0.0)

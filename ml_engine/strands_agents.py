@@ -1,11 +1,3 @@
-"""AWS Strands Agents SDK integration (SpymasterAgent + SaboteurHandlerAgent) using Nova Pro.
-
-Equipped with real Strands @tool functions (shared-interest extraction, clue information gain,
-Cedar PII privacy guard, decoy selection) and deterministic PII sanitization.
-Follows AGENTS.md Region Rule: BEDROCK_REGION (default us-east-1) is passed explicitly to
-BedrockModel so global AWS_REGION stays ap-south-1 for DynamoDB & S3 Vectors.
-"""
-
 from __future__ import annotations
 
 import concurrent.futures
@@ -33,11 +25,6 @@ def _get_bedrock_region() -> str:
     return os.getenv("BEDROCK_REGION", DEFAULT_BEDROCK_REGION)
 
 
-# ---------------------------------------------------------------------------
-# Strands @tool Definitions (Autonomous Tool-Calling + Guardrails)
-# ---------------------------------------------------------------------------
-
-
 @tool
 def fetch_shared_interests(
     player_a_music: str,
@@ -45,7 +32,7 @@ def fetch_shared_interests(
     player_a_skills_csv: str,
     player_b_wants_csv: str,
 ) -> str:
-    """Extract overlapping music genres and complementary skills between two players."""
+
     tokens_a = set(re.findall(r"[a-z0-9]+", player_a_music.lower()))
     tokens_b = set(re.findall(r"[a-z0-9]+", player_b_music.lower()))
     common_music = sorted(tokens_a & tokens_b - {"and", "the", "with", "plus"})
@@ -70,7 +57,7 @@ def check_cedar_privacy_guard(
     requester_keep_signal: bool = False,
     target_keep_signal: bool = False,
 ) -> str:
-    """Verify via AWS Cedar policy whether real_name or social_handle may be disclosed."""
+
     try:
         from cedar_policies import cedar_guard
 
@@ -102,7 +89,7 @@ def check_cedar_privacy_guard(
 
 @tool
 def verify_clue_information_gain(total_suspects: int, eliminated_count: int) -> str:
-    """Evaluate how much suspect uncertainty a Set-Cover clue removes (0..1 entropy reduction)."""
+
     if total_suspects <= 1:
         return json.dumps({"info_gain_ratio": 0.0, "verdict": "LOW"})
     ratio = min(1.0, max(0.0, eliminated_count / max(total_suspects - 1, 1)))
@@ -112,7 +99,7 @@ def verify_clue_information_gain(total_suspects: int, eliminated_count: int) -> 
 
 @tool
 def select_plausible_decoy(innocent_outfits_csv: str, innocent_intents_csv: str) -> str:
-    """Select an innocent outfit and intent pattern so an Impostor poison clue sounds plausible."""
+
     outfits = [o.strip() for o in innocent_outfits_csv.split(",") if o.strip()] or ["denim jacket"]
     intents = [i.strip() for i in innocent_intents_csv.split(",") if i.strip()] or ["Chill Squad"]
     return json.dumps(
@@ -124,7 +111,7 @@ def select_plausible_decoy(innocent_outfits_csv: str, innocent_intents_csv: str)
 
 
 def sanitize_no_pii(text: str, players: list[dict[str, Any]] | None = None) -> str:
-    """Deterministic output guardrail ensuring no @handles or player real_names ever appear."""
+
     cleaned = re.sub(r"@[A-Za-z0-9_.]+", "[REDACTED-HANDLE]", text)
     if players:
         for p in players:
@@ -143,7 +130,7 @@ def _run_strands_prompt(
     tools: list[Any],
     max_tokens: int = 160,
 ) -> str | None:
-    """Invoke tool-equipped Strands Agent backed by Bedrock Nova Pro with a strict 6s timeout."""
+
     if _is_offline_fallback():
         return None
 
@@ -171,13 +158,13 @@ def _run_strands_prompt(
             future = pool.submit(_invoke)
             text = future.result(timeout=BEDROCK_TIMEOUT_SEC)
             return text if text else None
-    except Exception as exc:  # pragma: no cover - live AWS timeout/throttle safety net
+    except Exception as exc:
         logger.warning("Strands/Bedrock fallback triggered (%s): %s", type(exc).__name__, exc)
         return None
 
 
 class SpymasterAgent:
-    """Tool-equipped Strands Spymaster generating outfit/vibe target hints and 60s icebreaker puzzles."""
+
 
     SYSTEM_PROMPT = (
         "You are Spymaster, the sharp cyber-noir AI narrator for a college winter party game called PAIR AFFAIR. "
@@ -188,7 +175,7 @@ class SpymasterAgent:
     TOOLS = [fetch_shared_interests, check_cedar_privacy_guard, verify_clue_information_gain]
 
     def generate_target_hint(self, seeker: dict[str, Any], partner: dict[str, Any]) -> str:
-        """Create a playful outfit + vibe clue pointing `seeker` to `partner` across the room."""
+
         outfit = partner.get("outfit_tag") or "winter layers"
         music = partner.get("music_vibe") or "indie beats"
         hobby = partner.get("weird_hobby") or "midnight side quests"
@@ -210,7 +197,7 @@ class SpymasterAgent:
         return sanitize_no_pii(templates[seed % len(templates)], [seeker, partner])
 
     def generate_icebreaker_puzzle(self, player_a: dict[str, Any], player_b: dict[str, Any]) -> str:
-        """Create a 60-second shared-hobby/music icebreaker prompt using shared-interest extraction."""
+
         hobby_a = player_a.get("weird_hobby") or "chai"
         hobby_b = player_b.get("weird_hobby") or "memes"
         music_a = player_a.get("music_vibe") or "indie"
@@ -240,7 +227,7 @@ class SpymasterAgent:
 
 
 class SaboteurHandlerAgent:
-    """Tool-equipped Strands Saboteur Coach generating Impostor bluff tips and poison clues."""
+
 
     SYSTEM_PROMPT = (
         "You are Saboteur Handler, the cheeky undercover AI coach for Hidden Impostors in PAIR AFFAIR. "
@@ -250,7 +237,7 @@ class SaboteurHandlerAgent:
     TOOLS = [select_plausible_decoy, check_cedar_privacy_guard]
 
     def generate_bluff_tip(self, impostor: dict[str, Any], target: dict[str, Any] | None = None) -> str:
-        """Generate an undercover bluffing tip for an Impostor."""
+
         target_outfit = (target or {}).get("outfit_tag", "the nearest hoodie")
         prompt = (
             f"Give {impostor.get('codename', 'Impostor')} (wearing '{impostor.get('outfit_tag', 'dark fit')}') "
@@ -271,7 +258,7 @@ class SaboteurHandlerAgent:
         impostor: dict[str, Any],
         innocent_candidates: list[dict[str, Any]],
     ) -> str:
-        """Generate a deceptive fake clue subtly framing innocent traits."""
+
         outfits_csv = ",".join(str(p.get("outfit_tag", "")) for p in innocent_candidates[:6] if p.get("outfit_tag"))
         intents_csv = ",".join(str(p.get("intent_mode", "")) for p in innocent_candidates[:6] if p.get("intent_mode"))
         decoy_data = json.loads(select_plausible_decoy(outfits_csv, intents_csv))

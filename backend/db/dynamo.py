@@ -1,11 +1,3 @@
-"""DynamoDB repository for Pair Affair (owned by the AWS and data workstream).
-
-Handshake locking is intentionally limited to the fields defined by the shared
-contract. It only changes an edge from ASSIGNED to HANDSHAKED when the supplied
-player matches player_a or player_b. Lock ownership semantics and any additional
-handshake field remain an unresolved question for Ashu.
-"""
-
 import os
 import time
 from typing import Optional
@@ -19,7 +11,7 @@ AWS_REGION = "ap-south-1"
 
 
 def _get_resource(region_name: Optional[str] = None):
-    """Create a boto3 DynamoDB resource using the configured region."""
+
     return boto3.resource(
         "dynamodb",
         region_name=region_name or os.getenv("AWS_REGION", AWS_REGION),
@@ -55,7 +47,7 @@ def _is_condition_failure(error: ClientError) -> bool:
 
 
 def create_room(room_code: str, host_id: str, event_theme: str) -> dict:
-    """Create a room once, without overwriting an existing room."""
+
     item = {
         "room_code": room_code,
         "host_id": host_id,
@@ -78,7 +70,7 @@ def create_room(room_code: str, host_id: str, event_theme: str) -> dict:
 
 
 def save_player(room_code: str, player_data: dict) -> dict:
-    """Persist a player's profile under the room/player composite key."""
+
     if "player_id" not in player_data:
         raise ValueError("player_id is required")
 
@@ -90,7 +82,7 @@ def save_player(room_code: str, player_data: dict) -> dict:
 
 
 def list_players(room_code: str) -> list[dict]:
-    """Return all players in a room, following DynamoDB pagination."""
+
     table = _players_table()
     players: list[dict] = []
     request = {"KeyConditionExpression": Key("room_code").eq(room_code)}
@@ -106,7 +98,7 @@ def list_players(room_code: str) -> list[dict]:
 
 
 def save_edges(room_code: str, edges: list[dict]) -> list[dict]:
-    """Batch-save matched-pair edges without changing the supplied edge fields."""
+
     items = []
     table = _edges_table()
     with table.batch_writer() as batch:
@@ -121,12 +113,7 @@ def save_edges(room_code: str, edges: list[dict]) -> list[dict]:
 
 
 def atomic_handshake_lock(room_code: str, edge_key: str, player_id: str) -> dict:
-    """Atomically change an assigned edge to HANDSHAKED for a participant.
 
-    This does not assign a separate handshake owner or invent an extra field:
-    the contract has no field that records which participant locked it. Ashu
-    must confirm whether subsequent two-party confirmation semantics are needed.
-    """
     try:
         response = _edges_table().update_item(
             Key={"room_code": room_code, "edge_key": edge_key},
@@ -151,7 +138,7 @@ def atomic_handshake_lock(room_code: str, edge_key: str, player_id: str) -> dict
 
 
 def save_clue(room_code: str, clue_data: dict) -> dict:
-    """Persist a clue under the room/clue composite key."""
+
     if "clue_id" not in clue_data:
         raise ValueError("clue_id is required")
     item = dict(clue_data)
@@ -161,7 +148,7 @@ def save_clue(room_code: str, clue_data: dict) -> dict:
 
 
 def save_vote(room_code: str, voter_id: str, accused_ids: list[str]) -> dict:
-    """Persist exactly one vote for a voter in a room."""
+
     item = {
         "room_code": room_code,
         "voter_id": voter_id,
@@ -183,7 +170,7 @@ def save_vote(room_code: str, voter_id: str, accused_ids: list[str]) -> dict:
 
 
 def mark_player_dropped(room_code: str, player_id: str) -> dict:
-    """Update a player's status to DROPPED without removing profile data."""
+
     response = _players_table().update_item(
         Key={"room_code": room_code, "player_id": player_id},
         UpdateExpression="SET #status = :dropped",

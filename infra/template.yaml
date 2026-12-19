@@ -6,9 +6,7 @@ Description: >
 Parameters:
   ExistingHttpLambdaArn:
     Type: String
-    Description: >
-      ARN of the existing pair-affair-api Lambda. Its handler is intentionally
-      external until the backend entry point is agreed with Ashu.
+    Description: ARN of the existing pair-affair-api Lambda.
   WebSocketCodeBucket:
     Type: String
     Description: S3 bucket containing the packaged WebSocket Lambda zip.

@@ -14,10 +14,7 @@ import { api } from '../services/api';
 import { soundEngine } from '../services/soundEngine';
 import type { EventCategoryId } from '../types/ui';
 
-/**
- * PAIR AFFAIR 2.0 — FULL-SCREEN LIVE URBAN FESTIVAL CITY ENTRY.
- * Floating editorial typography, golden-hour moving city traffic, zero SaaS cards!
- */
+
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const { state, setEventSelection, setRoomMeta } = useGame();
@@ -54,7 +51,7 @@ export const HomePage: React.FC = () => {
     try {
       sessionStorage.setItem('pair_affair_opening_seen', '1');
     } catch {
-      // ignore
+
     }
   };
 
@@ -114,12 +111,12 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-hidden select-none">
-      {/* FADED MOVIE-STYLE OPENING WITH AUDIO & LETTERBOX */}
+
       <AnimatePresence>
         {showOpening && <CinematicOpening accentColor={worldAccent} onFinish={closeOpening} />}
       </AnimatePresence>
 
-      {/* LIVE THEME-ADAPTIVE 3D CITY (Tech & Build / Festivals / Social Club / Custom) */}
+
       <CityWorld3D
         mode="title"
         themeId={state.themeId}
@@ -127,7 +124,7 @@ export const HomePage: React.FC = () => {
         myAvatar={state.avatar}
       />
 
-      {/* Minimal Top Floating Bar */}
+
       <div className="fixed top-4 left-4 right-4 z-20 flex items-center justify-between gap-2">
         <span
           className="glass-floating rounded-full px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FAF3E8]"
@@ -158,7 +155,7 @@ export const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Floating Editorial Title (continuous subtle float + theme glow!) */}
+
       <div className="fixed inset-x-0 top-[11vh] z-10 flex flex-col items-center text-center px-4 pointer-events-none floating-ui">
         <motion.p
           initial={{ opacity: 0, y: -8 }}
@@ -185,9 +182,9 @@ export const HomePage: React.FC = () => {
         </p>
       </div>
 
-      {/* Bottom Floating Actions */}
+
       <div className="fixed inset-x-0 bottom-6 z-20 flex flex-col items-center gap-3 px-4 floating-ui-gentle">
-        {/* Sleek District / Event Mode Pills */}
+
         <div className="flex flex-wrap justify-center gap-1.5 max-w-md">
           {EVENT_CATEGORIES.map((cat) => {
             const active = selectedCat === cat.id;
@@ -228,7 +225,7 @@ export const HomePage: React.FC = () => {
           })}
         </div>
 
-        {/* Sleek Primary CTAs */}
+
         <div className="flex items-center gap-2.5 w-full max-w-sm">
           <button
             type="button"
@@ -267,7 +264,7 @@ export const HomePage: React.FC = () => {
         </span>
       </div>
 
-      {/* Minimal Join / Create Sheet */}
+
       <AnimatePresence>
         {panel !== 'none' && (
           <motion.div

@@ -153,7 +153,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     myPin: initialSession.myPin || mockSnap?.my_pin || '4829',
     timerEndTs: initialSession.timerEndTs || Date.now() + 20 * 60 * 1000,
     tribunalEndTs: initialSession.tribunalEndTs || Date.now() + 20 * 1000,
-    tribunalTimerSec: 20, // Strict 20-second final tribunal
+    tribunalTimerSec: 20,
     lobbyCount: mockSnap?.players.length || 1,
     lobbyCodenames: mockSnap?.players.map((p) => p.codename) || [],
     signalJamMessage: null,
@@ -203,7 +203,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         })
       );
     } catch {
-      // ignore storage errors
+
     }
   }, [state]);
 
@@ -213,7 +213,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (session) sessionStorage.setItem(AUTH_KEY, JSON.stringify(session));
       else sessionStorage.removeItem(AUTH_KEY);
     } catch {
-      // ignore
+
     }
   }, []);
 
@@ -486,7 +486,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       sessionStorage.removeItem(SESSION_KEY);
     } catch {
-      // ignore
+
     }
     setState((prev) => ({
       ...prev,

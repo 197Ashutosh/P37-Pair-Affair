@@ -135,7 +135,7 @@ export const AgentSetupPage: React.FC = () => {
   return (
     <FestiveShell scene="hall" showNav={false} scrollMode="page">
       <form onSubmit={handleSubmit} className="space-y-3 pb-4">
-        {/* Live 3D Avatar Pedestal Header */}
+
         <div className="game-panel rounded-3xl p-4 flex flex-col items-center text-center">
           <div className="flex items-center justify-between w-full mb-1">
             <span className="px-2.5 py-0.5 rounded-full bg-[#FFD166] border-2 border-[#4A2C18] text-[10px] font-mono font-bold">
@@ -165,7 +165,7 @@ export const AgentSetupPage: React.FC = () => {
           </button>
         </div>
 
-        {/* Form Card */}
+
         <section className="game-panel rounded-3xl p-4 space-y-3.5">
           <AnimatePresence mode="wait">
             {step === 0 && (
@@ -176,7 +176,7 @@ export const AgentSetupPage: React.FC = () => {
                 exit={{ opacity: 0, x: -18 }}
                 className="space-y-3"
               >
-                {/* Outfit colour swatches */}
+
                 <div>
                   <span className="text-[10px] font-mono font-bold uppercase text-[#7A4B2A] block mb-1">
                     Outfit Colour
@@ -200,7 +200,7 @@ export const AgentSetupPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Accessories */}
+
                 <div className="flex flex-wrap gap-1.5">
                   {AVATAR_PRESETS.ACCESSORIES.filter((a) => a !== 'glasses').map((acc) => (
                     <button
@@ -244,7 +244,7 @@ export const AgentSetupPage: React.FC = () => {
                   className="game-input w-full rounded-2xl px-3.5 py-2.5 text-xs"
                 />
 
-                {/* Private AWS Cedar Safe */}
+
                 <div className="rounded-2xl bg-[#E8FAF2] border-2 border-[#1FAF73] p-3 space-y-2">
                   <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#157850] uppercase">
                     <Lock className="w-3 h-3" /> Private Safe (AWS Cedar Locked)

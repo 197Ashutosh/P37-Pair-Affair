@@ -1,5 +1,3 @@
-"""PyTorch Bilinear/MLP complementarity model predicting bidirectional skill synergy (0..1)."""
-
 from __future__ import annotations
 
 import random
@@ -12,7 +10,7 @@ import torch.nn as nn
 
 MODEL_PATH = Path(__file__).resolve().parent / "comp_model.pt"
 
-# Canonical skill vocabulary for Indian college hackathon & social discovery profiles.
+
 SKILL_VOCAB: tuple[str, ...] = (
     "ai/ml",
     "python",
@@ -102,7 +100,7 @@ _SKILL_ALIASES: dict[str, int] = {
     "data analytics": 17,
 }
 
-# Complementary domain clusters used to generate realistic training supervision.
+
 _HIGH_SYNERGY_PAIRS: tuple[tuple[str, str], ...] = (
     ("ai/ml", "react"),
     ("ai/ml", "figma"),
@@ -122,11 +120,11 @@ _HIGH_SYNERGY_PAIRS: tuple[tuple[str, str], ...] = (
 
 NUM_SKILLS = len(SKILL_VOCAB)
 NUM_INTENTS = len(INTENT_VOCAB)
-FEATURE_DIM = NUM_SKILLS * 2 + NUM_INTENTS  # has_vec + wants_vec + intent_one_hot
+FEATURE_DIM = NUM_SKILLS * 2 + NUM_INTENTS
 
 
 class ComplementarityNet(nn.Module):
-    """Compact symmetric Bilinear + MLP network (<2 MB) scoring mutual skill synergy in [0, 1]."""
+
 
     def __init__(self, input_dim: int = FEATURE_DIM, hidden_dim: int = 48) -> None:
         super().__init__()
@@ -145,7 +143,7 @@ class ComplementarityNet(nn.Module):
         )
 
     def forward(self, x1: torch.Tensor, x2: torch.Tensor) -> torch.Tensor:
-        """Compute order-invariant complementarity score for (x1, x2)."""
+
         h1 = self.encoder(x1)
         h2 = self.encoder(x2)
         bi = 0.5 * (self.bilinear(h1, h2) + self.bilinear(h2, h1))
@@ -185,7 +183,7 @@ def _encode_intent(intent_mode: str | None) -> np.ndarray:
 
 
 def encode_player_features(player: dict[str, Any]) -> np.ndarray:
-    """Encode a player's has_skills, wants_skills, and intent_mode into a fixed float32 vector."""
+
     has_vec = _encode_skills(player.get("has_skills"))
     wants_vec = _encode_skills(player.get("wants_skills"))
     intent_vec = _encode_intent(player.get("intent_mode"))
@@ -193,19 +191,19 @@ def encode_player_features(player: dict[str, Any]) -> np.ndarray:
 
 
 def _oracle_synergy(p1: dict[str, Any], p2: dict[str, Any]) -> float:
-    """Ground-truth bidirectional synergy generator for synthetic Indian college dataset."""
+
     h1 = _encode_skills(p1.get("has_skills"))
     w1 = _encode_skills(p1.get("wants_skills"))
     h2 = _encode_skills(p2.get("has_skills"))
     w2 = _encode_skills(p2.get("wants_skills"))
 
-    # Bidirectional supply-demand match: 1 gives what 2 wants AND 2 gives what 1 wants.
+
     match_12 = float(np.dot(h1, w2)) / max(float(w2.sum()), 1.0)
     match_21 = float(np.dot(h2, w1)) / max(float(w1.sum()), 1.0)
     bidirectional = 0.5 * (match_12 + match_21)
     mutual_bonus = 0.18 if (match_12 > 0 and match_21 > 0) else 0.0
 
-    # Domain complementarity bonus (e.g., AI/ML + React/Figma).
+
     pair_bonus = 0.0
     s1_names = {SKILL_VOCAB[i] for i in np.where(h1 > 0.5)[0]}
     s2_names = {SKILL_VOCAB[i] for i in np.where(h2 > 0.5)[0]}
@@ -213,7 +211,7 @@ def _oracle_synergy(p1: dict[str, Any], p2: dict[str, Any]) -> float:
         if (a in s1_names and b in s2_names) or (b in s1_names and a in s2_names):
             pair_bonus += 0.14
 
-    # Penalty when both have identical skills with zero complementary wants (e.g., two clones).
+
     overlap = float(np.dot(h1, h2)) / max(float(np.maximum(h1, h2).sum()), 1.0)
     clone_penalty = 0.22 * overlap if (match_12 == 0 and match_21 == 0) else 0.05 * overlap
 
@@ -222,7 +220,7 @@ def _oracle_synergy(p1: dict[str, Any], p2: dict[str, Any]) -> float:
 
 
 def generate_synthetic_profiles(num_samples: int = 500, seed: int = 42) -> list[dict[str, Any]]:
-    """Generate 500 realistic synthetic Indian college student profiles."""
+
     rng = random.Random(seed)
     archetypes = [
         (["ai/ml", "python", "pytorch"], ["react", "figma", "ui/ux"], "Hackathon Teammate"),
@@ -261,7 +259,7 @@ def train_and_save_model(
     epochs: int = 28,
     seed: int = 42,
 ) -> Path:
-    """Train the compact PyTorch ComplementarityNet on 500 synthetic profiles and save <2 MB weights."""
+
     torch.manual_seed(seed)
     rng = random.Random(seed)
 
@@ -307,7 +305,7 @@ _CACHED_MODEL: ComplementarityNet | None = None
 
 
 def load_complementarity_model(model_path: Path = MODEL_PATH) -> ComplementarityNet:
-    """Load the cached ComplementarityNet, training comp_model.pt automatically if absent."""
+
     global _CACHED_MODEL
     if _CACHED_MODEL is not None:
         return _CACHED_MODEL
@@ -324,7 +322,7 @@ def load_complementarity_model(model_path: Path = MODEL_PATH) -> Complementarity
 
 
 def score_complementarity(p1: dict[str, Any], p2: dict[str, Any]) -> float:
-    """Predict 0..1 bidirectional skill synergy between two players in <15ms on CPU."""
+
     model = load_complementarity_model()
     f1 = torch.from_numpy(encode_player_features(p1)).unsqueeze(0)
     f2 = torch.from_numpy(encode_player_features(p2)).unsqueeze(0)
@@ -334,7 +332,7 @@ def score_complementarity(p1: dict[str, Any], p2: dict[str, Any]) -> float:
 
 
 def compute_complementarity_matrix(players: list[dict[str, Any]]) -> np.ndarray:
-    """Batch-score all N*(N-1)/2 pairs on CPU in a single vectorized PyTorch pass."""
+
     n = len(players)
     if n < 2:
         return np.zeros((n, n), dtype=np.float32)

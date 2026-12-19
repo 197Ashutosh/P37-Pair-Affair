@@ -131,24 +131,24 @@ export const DISTRICTS: DistrictDef[] = [
   },
 ];
 
-// AABB Colliders for solid urban buildings/stages so players bump smoothly around walls
+
 export const CITY_COLLIDERS: CityCollider[] = [
-  // Giant Christmas tree base
+
   { x: 0, z: 22, hw: 2.2, hd: 2.2 },
-  // Christmas market chalets
+
   { x: -11, z: 24, hw: 2.6, hd: 2.0 },
   { x: 11, z: 24, hw: 2.6, hd: 2.0 },
-  // Hackathon Campus modern glass tower
+
   { x: 38, z: -2, hw: 5.0, hd: 4.5 },
   { x: 30, z: 12, hw: 3.2, hd: 2.2 },
-  // College Fest stage backing
+
   { x: -39, z: 0, hw: 2.8, hd: 6.2 },
-  // Night market café block
+
   { x: -31, z: -34, hw: 4.2, hd: 3.0 },
-  // Mystery Quarter alley brick blocks
+
   { x: 32, z: -34, hw: 3.8, hd: 3.2 },
   { x: 18, z: -36, hw: 2.6, hd: 2.2 },
-  // Grand Reveal jumbotron wall
+
   { x: 0, z: -33, hw: 6.5, hd: 1.5 },
 ];
 

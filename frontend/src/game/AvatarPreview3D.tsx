@@ -10,7 +10,7 @@ interface AvatarPreview3DProps {
   anim?: 'idle' | 'wave' | 'dance' | 'celebrate';
 }
 
-/** Smooth rotating 3D Gen-Z character preview for /join/:code & Role Reveal. */
+
 export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   config,
   size = 152,

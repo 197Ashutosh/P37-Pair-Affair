@@ -67,7 +67,7 @@ export const WaitingLobbyPage: React.FC = () => {
           setLiveNames(activeNodes.map((n) => n.codename));
         }
       } catch {
-        // Keep last known lobby state when offline
+
       }
     };
     void syncLive();
@@ -129,7 +129,7 @@ export const WaitingLobbyPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* LIVE CHRISTMAS WINTER STREET LOBBY */}
+
       <CityWorld3D
         mode="lobby"
         themeId={state.themeId}

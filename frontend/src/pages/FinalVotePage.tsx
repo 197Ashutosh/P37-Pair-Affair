@@ -51,7 +51,7 @@ export const FinalVotePage: React.FC = () => {
           }));
         if (cands.length > 0) setLiveCandidates(cands);
       } catch {
-        // Keep existing candidate state if offline
+
       }
     };
     if (state.tribunalCandidates.length === 0) void loadCandidates();

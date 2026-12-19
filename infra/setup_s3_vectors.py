@@ -1,5 +1,3 @@
-"""Verify or explicitly create the Pair Affair S3 Vectors resources."""
-
 import argparse
 import os
 import sys
@@ -134,8 +132,10 @@ def _verify_or_create(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Verify resources by default; create missing resources only with --create."""
-    parser = argparse.ArgumentParser(description=__doc__)
+
+    parser = argparse.ArgumentParser(
+        description="Verify or explicitly create the Pair Affair S3 Vectors resources."
+    )
     parser.add_argument(
         "--create",
         action="store_true",

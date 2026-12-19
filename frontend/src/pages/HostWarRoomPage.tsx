@@ -74,7 +74,7 @@ export const HostWarRoomPage: React.FC = () => {
         setGraphData(data);
       }
     } catch {
-      // keep last snapshot
+
     }
   }, [roomCode]);
 
@@ -202,7 +202,7 @@ export const HostWarRoomPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          {/* Bright Turquoise Archipelago Graph Canvas */}
+
           <div className="lg:col-span-7 xl:col-span-8">
             <div className="relative min-h-[450px] lg:min-h-[550px] game-panel rounded-3xl overflow-hidden flex flex-col">
               {healFlashKey > 0 && (

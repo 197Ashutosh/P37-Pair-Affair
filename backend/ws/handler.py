@@ -1,11 +1,3 @@
-"""API Gateway WebSocket connection lifecycle handler.
-
-The current contract supplies room and player identifiers but no token or
-session verification mechanism. This handler validates the DynamoDB association
-and active status; cryptographic client authentication remains an integration
-dependency and must be added before treating connections as authenticated.
-"""
-
 import os
 from typing import Any
 
@@ -65,8 +57,7 @@ def _connect(event: dict[str, Any]) -> dict[str, Any]:
     if not player or player.get("status") != "ACTIVE":
         return _response(403, "Player is not active in this room")
 
-    # This proves the room/player record exists, not that the caller owns it.
-    # Add token/session validation when the authentication contract is defined.
+
     try:
         table.update_item(
             Key={"room_code": room_code, "player_id": player_id},
@@ -108,7 +99,7 @@ def _disconnect(event: dict[str, Any]) -> dict[str, Any]:
 
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
-    """Handle API Gateway `$connect`, `$disconnect`, and unsupported messages."""
+
     route_key = (event.get("requestContext") or {}).get("routeKey")
     if route_key == "$connect":
         return _connect(event)

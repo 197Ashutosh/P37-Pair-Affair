@@ -1,5 +1,3 @@
-"""PAIR AFFAIR FastAPI + Mangum backend integrating 3-Head ML, Graph Solver, Strands, DB, WS, and Cedar."""
-
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from pydantic import BaseModel, Field
 
-# Ensure repository root is on sys.path for both `uvicorn backend.main:app` and AWS Lambda.
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
@@ -51,7 +49,7 @@ app.add_middleware(
 _spymaster = SpymasterAgent()
 _saboteur = SaboteurHandlerAgent()
 
-# Local fallback store & WebSocket registry used for local dev and pre-PR testing.
+
 _LOCAL_STATE: dict[str, dict[str, Any]] = {}
 _LOCAL_WS_CONNS: dict[str, dict[str, WebSocket]] = {}
 _WS_LOOP: asyncio.AbstractEventLoop | None = None
@@ -68,7 +66,7 @@ def _force_local_store() -> bool:
 
 
 def _to_plain(val: Any) -> Any:
-    """Recursively convert DynamoDB Decimal objects to standard Python int/float."""
+
     if isinstance(val, Decimal):
         return int(val) if val == int(val) else float(val)
     if isinstance(val, list):
@@ -79,7 +77,7 @@ def _to_plain(val: Any) -> Any:
 
 
 def _to_dynamo(val: Any) -> Any:
-    """Recursively convert Python floats to Decimal for DynamoDB compatibility."""
+
     if isinstance(val, bool):
         return val
     if isinstance(val, float):
@@ -92,7 +90,7 @@ def _to_dynamo(val: Any) -> Any:
 
 
 def _sanitize_player_for_dynamo(player_data: dict[str, Any]) -> dict[str, Any]:
-    """Ensure player item has no float values and never writes empty string to ws_conn_id GSI key."""
+
     item = _to_dynamo(dict(player_data))
     if not item.get("ws_conn_id"):
         item.pop("ws_conn_id", None)
@@ -100,7 +98,7 @@ def _sanitize_player_for_dynamo(player_data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _db_update_room_fields(room_code: str, updates: dict[str, Any]) -> None:
-    """Best-effort persist room metadata updates (status, round_num, impostor_ids) to DynamoDB."""
+
     if _force_local_store() or not updates:
         return
     try:
@@ -128,7 +126,7 @@ def _db_update_room_fields(room_code: str, updates: dict[str, Any]) -> None:
 
 
 def _hydrate_room_from_dynamo(room_code: str, state: dict[str, Any]) -> None:
-    """Hydrate room, players, edges, clues, and votes from DynamoDB on Lambda cold starts."""
+
     if _force_local_store() or state.get("_hydrated"):
         return
     state["_hydrated"] = True
@@ -161,7 +159,7 @@ def _hydrate_room_from_dynamo(room_code: str, state: dict[str, Any]) -> None:
         if clue_items:
             state["clues"] = [_to_plain(c) for c in clue_items]
     except Exception:
-        # Leave local state usable when running before DynamoDB tables are deployed.
+
         pass
 
 
@@ -200,11 +198,6 @@ def _append_log(room_code: str, message: str) -> None:
     room_state["logs"].append(f"[{ts}] {message}")
     if len(room_state["logs"]) > 60:
         room_state["logs"] = room_state["logs"][-60:]
-
-
-# ---------------------------------------------------------------------------
-# Adapter helpers (call Bhavika's real AWS modules, fallback cleanly on stubs)
-# ---------------------------------------------------------------------------
 
 
 def _db_create_room(room_code: str, host_id: str, event_theme: str) -> dict[str, Any]:
@@ -279,7 +272,7 @@ def _db_atomic_handshake(room_code: str, edge_key: str, player_id: str) -> dict[
         except NotImplementedError:
             pass
         except ValueError:
-            # Allow idempotent second-partner scan or HEALED edges for verified participants.
+
             if edge is not None and player_id in {str(edge.get("player_a")), str(edge.get("player_b"))}:
                 if edge.get("status") in {"HANDSHAKED", "HEALED"}:
                     edge["status"] = "HANDSHAKED"
@@ -339,7 +332,7 @@ def _dispatch_local_ws(
     payload: dict[str, Any],
     target_player: str | None = None,
 ) -> None:
-    """Push live WebSocket frames to locally connected Vite frontend clients."""
+
     conns = _LOCAL_WS_CONNS.get(room_code)
     if not conns or _WS_LOOP is None or _WS_LOOP.is_closed():
         return
@@ -478,11 +471,6 @@ def _cedar_verify(context_dict: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------------------------
-# Request / Response Models (Frozen in CONTRACTS.md)
-# ---------------------------------------------------------------------------
-
-
 class CreateRoomBody(BaseModel):
     host_name: str
     event_theme: str
@@ -540,20 +528,15 @@ class AuthorityLoginBody(BaseModel):
     room_code: str = "WINTER"
 
 
-# ---------------------------------------------------------------------------
-# Frozen REST Routes (CONTRACTS.md)
-# ---------------------------------------------------------------------------
-
-
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Liveness endpoint checked after Lambda deployment."""
+
     return {"status": "ok"}
 
 
 @app.post("/authority/login")
 def authority_login_route(body: AuthorityLoginBody) -> dict[str, Any]:
-    """Server-side authority code validation (reads AUTHORITY_ACCESS_CODE from env)."""
+
     configured_code = os.getenv("AUTHORITY_ACCESS_CODE", "").strip()
     if not configured_code:
         raise HTTPException(
@@ -574,7 +557,7 @@ def authority_login_route(body: AuthorityLoginBody) -> dict[str, Any]:
 
 @app.post("/rooms")
 def create_room_route(body: CreateRoomBody) -> dict[str, str]:
-    """Create a fresh PAIR AFFAIR game room."""
+
     room_code = f"PA-{secrets.token_hex(2).upper()}"
     host_id = f"HOST-{secrets.token_hex(3).upper()}"
     _db_create_room(room_code, host_id, body.event_theme)
@@ -588,7 +571,7 @@ def create_room_route(body: CreateRoomBody) -> dict[str, str]:
 
 @app.post("/rooms/{code}/join")
 def join_room_route(code: str, body: JoinRoomBody) -> dict[str, Any]:
-    """Save 45-second player dossier and broadcast LOBBY_UPDATE."""
+
     player_id = f"P-{secrets.token_hex(3).upper()}"
     token = secrets.token_urlsafe(16)
     player_record = {
@@ -622,7 +605,7 @@ def join_room_route(code: str, body: JoinRoomBody) -> dict[str, Any]:
 
 @app.post("/rooms/{code}/seed-bots")
 def seed_bots_route(code: str) -> dict[str, Any]:
-    """Seed 18 realistic Indian college winter-party bots into the room."""
+
     bots = _get_demo_bots()
     for bot in bots:
         record = {
@@ -642,7 +625,7 @@ def seed_bots_route(code: str) -> dict[str, Any]:
 
 @app.post("/rooms/{code}/launch")
 def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, Any]:
-    """Run 3-Head ML + Blossom + Outlier-to-Impostor + Strands Hints; push MISSION_LAUNCHED."""
+
     round_num = body.round_num if body is not None else 1
     players = [p for p in _db_list_players(code) if str(p.get("status", "ACTIVE")).upper() != "DROPPED"]
     if len(players) < 2:
@@ -729,7 +712,7 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
     )
 
     player_map = {str(p["player_id"]): p for p in players}
-    # ActiveHuntPage compares against Date.now() (milliseconds).
+
     timer_end_ts = (int(time.time()) + (20 * 60)) * 1000
 
     launches: list[dict[str, Any]] = []
@@ -781,7 +764,7 @@ def launch_room_route(code: str, body: LaunchBody | None = None) -> dict[str, An
 
 @app.post("/rooms/{code}/handshake")
 def handshake_route(code: str, body: HandshakeBody) -> dict[str, Any]:
-    """Verify QR/PIN match, lock handshake atomically, and return 60s Strands icebreaker puzzle."""
+
     room_state = _ensure_local_room(code)
     players = {str(p["player_id"]): p for p in _db_list_players(code)}
     caller = players.get(body.player_id)
@@ -847,7 +830,7 @@ def handshake_route(code: str, body: HandshakeBody) -> dict[str, Any]:
 
 @app.post("/rooms/{code}/puzzle-lock")
 def puzzle_lock_route(code: str, body: PuzzleLockBody) -> dict[str, Any]:
-    """Submit 60s puzzle answer, record hidden Keep Signal, and issue real or poison clue."""
+
     room_state = _ensure_local_room(code)
     edge = room_state["edges"].get(body.edge_id)
     if edge is None:
@@ -898,7 +881,7 @@ def puzzle_lock_route(code: str, body: PuzzleLockBody) -> dict[str, Any]:
 
 @app.post("/rooms/{code}/signal-jam")
 def signal_jam_route(code: str) -> dict[str, Any]:
-    """Trigger 60s Impostor Signal Jam glitch across all phones."""
+
     room_state = _ensure_local_room(code)
     room_state["room"]["signal_jam_until"] = int(time.time()) + 60
     _db_update_room_fields(code, {"signal_jam_until": room_state["room"]["signal_jam_until"]})
@@ -914,7 +897,7 @@ def signal_jam_route(code: str) -> dict[str, Any]:
 
 @app.post("/rooms/{code}/drop-player")
 def drop_player_route(code: str, body: DropPlayerBody | None = None) -> dict[str, Any]:
-    """Mark player(s) DROPPED, run <100ms Augmenting-Path Auto-Heal, and push GRAPH_HEALED."""
+
     room_state = _ensure_local_room(code)
     players = _db_list_players(code)
 
@@ -1010,7 +993,7 @@ def drop_player_route(code: str, body: DropPlayerBody | None = None) -> dict[str
 
 @app.post("/rooms/{code}/cedar-test")
 def cedar_test_route(code: str, body: CedarTestBody | None = None) -> dict[str, Any]:
-    """Demo AWS Cedar hard-DENY against prompt-injection PII leakage."""
+
     room_state = _ensure_local_room(code)
     req_body = body or CedarTestBody()
     context = {
@@ -1032,7 +1015,7 @@ def cedar_test_route(code: str, body: CedarTestBody | None = None) -> dict[str, 
 
 @app.post("/rooms/{code}/vote")
 def vote_route(code: str, body: VoteBody) -> dict[str, Any]:
-    """Record 1-time vote per player or handle HostWarRoomPage HOST_TRIGGER tribunal start."""
+
     room_state = _ensure_local_room(code)
     players = _db_list_players(code)
     active_players = [p for p in players if str(p.get("status", "ACTIVE")).upper() != "DROPPED"]
@@ -1095,7 +1078,7 @@ def vote_route(code: str, body: VoteBody) -> dict[str, Any]:
 
 @app.get("/rooms/{code}/declassified/{player_id}")
 def declassified_route(code: str, player_id: str) -> dict[str, Any]:
-    """Return real Impostors + ONLY mutual Keep Signal matches gated by AWS Cedar."""
+
     room_state = _ensure_local_room(code)
     room_state["room"]["status"] = "ENDED"
     _db_update_room_fields(code, {"status": "ENDED"})
@@ -1167,7 +1150,7 @@ def declassified_route(code: str, player_id: str) -> dict[str, Any]:
 
 @app.get("/rooms/{code}/host-graph")
 def host_graph_route(code: str) -> dict[str, Any]:
-    """Return live War-Room 21-node graph, edges, solve/heal latencies, and Cedar/AWS logs."""
+
     room_state = _ensure_local_room(code)
     players = _db_list_players(code)
     nodes = [
@@ -1200,7 +1183,7 @@ def host_graph_route(code: str) -> dict[str, Any]:
 
 @app.websocket("/ws")
 async def local_ws_endpoint(websocket: WebSocket, room: str = "WINTER", player: str = "guest") -> None:
-    """Local WebSocket bridge matching frontend useGameSocket.ts (ws://localhost:8000/ws)."""
+
     await websocket.accept()
     room_code = room.upper()
     conns = _LOCAL_WS_CONNS.setdefault(room_code, {})
@@ -1214,5 +1197,4 @@ async def local_ws_endpoint(websocket: WebSocket, room: str = "WINTER", player: 
         conns.pop(player, None)
 
 
-# AWS Lambda entry point (configured in Bhavika's SAM template)
 handler = Mangum(app, lifespan="off")

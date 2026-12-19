@@ -1,12 +1,3 @@
-/**
- * Original procedural Web Audio API Music & SFX Manager for PAIR AFFAIR 2.0.
- * Features:
- * - Real rhythmic district-adaptive soundtrack (lo-fi / festival / Christmas bells / hackathon pulse / mystery groove)
- * - Independent Music Volume & SFX Volume persisted in localStorage
- * - Crossfading between districts/moods & full autoplay-safe unlocking
- * - Zero copyrighted assets, zero broken external MP3s
- */
-
 const PREF_KEY = 'pair_affair_audio_prefs_v2';
 
 export type MusicMood = 'urban' | 'christmas' | 'hackathon' | 'festival' | 'mystery' | 'winter' | 'festive' | 'tech';
@@ -22,7 +13,7 @@ function loadPrefs(): AudioPrefs {
     const raw = localStorage.getItem(PREF_KEY);
     if (raw) return JSON.parse(raw) as AudioPrefs;
   } catch {
-    // ignore
+
   }
   return { muted: false, musicVolume: 0.42, sfxVolume: 0.65 };
 }
@@ -40,7 +31,7 @@ class SoundEngine {
     try {
       localStorage.setItem(PREF_KEY, JSON.stringify(this.prefs));
     } catch {
-      // ignore
+
     }
   }
 
@@ -140,10 +131,7 @@ class SoundEngine {
     osc.stop(start + duration + 0.03);
   }
 
-  /**
-   * Starts a live procedural background soundtrack loop tailored to the current city district.
-   * Smoothly switches grooves on district transition!
-   */
+
   public startAmbient(mood: MusicMood = 'urban') {
     const normalized: MusicMood =
       mood === 'winter' ? 'christmas' : mood === 'festive' ? 'festival' : mood === 'tech' ? 'hackathon' : mood;
@@ -190,7 +178,7 @@ class SoundEngine {
     };
 
     const p = patterns[normalized] || patterns.urban;
-    const stepMs = Math.round((60_000 / p.bpm) / 2); // eighth-note pulse
+    const stepMs = Math.round((60_000 / p.bpm) / 2);
 
     this.seqTimer = window.setInterval(() => {
       if (this.prefs.muted) return;
@@ -199,9 +187,9 @@ class SoundEngine {
       const k = p.keys[i];
       if (b > 0) this.playNote('music', b, 0.24, 'triangle', 0.14);
       if (k > 0) this.playNote('music', k, p.bell ? 0.36 : 0.18, p.wave, p.bell ? 0.08 : 0.065);
-      // Soft kick pulse on beats 0 and 4
+
       if (i % 4 === 0) this.playNote('music', 110, 0.09, 'sine', 0.13, 0, 42);
-      // Soft hi-hat tick on off-beats
+
       if (i % 2 === 1 && normalized !== 'mystery') {
         this.playNote('music', 5200, 0.02, 'square', 0.012);
       }

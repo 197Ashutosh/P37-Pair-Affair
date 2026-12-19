@@ -40,10 +40,7 @@ const ZONE_POSITIONS: Record<HQZoneId, { x: number; y: number; label: string; ic
   stage: { x: 52, y: 80, label: 'Reveal Stage', icon: <Users className="w-3 h-3" /> },
 };
 
-/**
- * Optimized 2.5D isometric-inspired social headquarters (inspired by the 6-step winter HQ illustration).
- * Smooth on ordinary smartphones without requiring heavy WebGL shaders.
- */
+
 export const SocialHQMap: React.FC<SocialHQMapProps> = ({
   players,
   edges = [],
@@ -55,7 +52,7 @@ export const SocialHQMap: React.FC<SocialHQMapProps> = ({
 }) => {
   const reduced = useReducedMotion();
 
-  // Deterministically spread players cleanly away from zone badges
+
   const placedPlayers = useMemo(() => {
     const anchors = [
       { x: 34, y: 20 }, { x: 68, y: 22 }, { x: 14, y: 45 }, { x: 86, y: 44 },
@@ -89,30 +86,30 @@ export const SocialHQMap: React.FC<SocialHQMapProps> = ({
         boxShadow: 'inset 0 2px 30px rgba(0,0,0,0.45), 0 18px 40px rgba(0,0,0,0.38)',
       }}
     >
-      {/* 2.5D Isometric Architectural Floor Decks */}
+
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
-        {/* Upper Rooftop Deck */}
+
         <polygon
           points="8,36 50,12 92,36 50,58"
           fill="rgba(46, 56, 72, 0.72)"
           stroke="rgba(244, 162, 97, 0.35)"
           strokeWidth="0.6"
         />
-        {/* Lower Warm Brick Courtyard */}
+
         <polygon
           points="6,64 50,42 94,64 50,92"
           fill="rgba(58, 38, 36, 0.72)"
           stroke="rgba(233, 196, 106, 0.28)"
           strokeWidth="0.6"
         />
-        {/* Warm glow around bonfire lounge */}
+
         <circle cx="24" cy="66" r="14" fill={theme.secondary} opacity="0.18" />
-        {/* Cool glow around scan deck */}
+
         <circle cx="78" cy="62" r="12" fill={theme.primary} opacity="0.18" />
-        {/* Reveal spotlight stage */}
+
         <ellipse cx="52" cy="80" rx="16" ry="7" fill={theme.accent} opacity="0.14" stroke={theme.accent} strokeWidth="0.4" />
 
-        {/* Live Animated Matchmaking Edges */}
+
         {edges.slice(0, 14).map((edge, idx) => {
           const s = posMap.get(edge.source);
           const t = posMap.get(edge.target);
@@ -149,7 +146,7 @@ export const SocialHQMap: React.FC<SocialHQMapProps> = ({
         })}
       </svg>
 
-      {/* Clickable Interactive Rooms / Stations */}
+
       {(Object.keys(ZONE_POSITIONS) as HQZoneId[]).map((zoneId) => {
         const z = ZONE_POSITIONS[zoneId];
         return (
@@ -168,14 +165,14 @@ export const SocialHQMap: React.FC<SocialHQMapProps> = ({
         );
       })}
 
-      {/* Impostor Shadow Silhouette Hint Badge */}
+
       {showImpostors && (
         <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#3A111D]/90 border border-[#E63956]/70 text-[#FFD6DF] text-[9px] font-mono font-bold uppercase">
           <Theater className="w-3 h-3" /> Impostor View
         </div>
       )}
 
-      {/* Living Mini-Me Avatars inside HQ */}
+
       {placedPlayers.map((p) => {
         const isImp = showImpostors && p.role === 'IMPOSTOR';
         const avatar = buildAvatarFromSeed(p.codename, p.outfit_tag || '');

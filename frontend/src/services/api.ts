@@ -65,7 +65,7 @@ export const api = {
     });
   },
 
-  /** Isolated mock-only fixture helper. Live production uses real human players only. */
+
   async seedBots(code: string): Promise<unknown> {
     if (isMockModeEnabled()) return mockStore.seedBots(code);
     throw new Error('Seed bots is disabled in live production mode. Only real players may join.');
@@ -102,7 +102,7 @@ export const api = {
     });
   },
 
-  /** Also serves as backend revocation trigger (marks player DROPPED and triggers Auto-Heal). */
+
   async dropPlayer(code: string, playerId?: string): Promise<unknown> {
     if (isMockModeEnabled()) return mockStore.dropPlayer(code, playerId);
     return requestJson(`/rooms/${encodeURIComponent(code)}/drop-player`, {
@@ -138,11 +138,7 @@ export const api = {
     return requestJson<HostGraphResponse>(`/rooms/${encodeURIComponent(code)}/host-graph`);
   },
 
-  /**
-   * Server-side Authority Authentication.
-   * Security guarantee: The authority access code is NEVER embedded or verified inside frontend code.
-   * Live backend must implement POST /authority/login returning { authenticated, authority_name, token }.
-   */
+
   async authorityLogin(authorityName: string, accessCode: string, roomCode: string): Promise<AuthorityAuthResponse> {
     if (isMockModeEnabled()) {
       if (!accessCode.trim() || accessCode.trim().length < 4) {

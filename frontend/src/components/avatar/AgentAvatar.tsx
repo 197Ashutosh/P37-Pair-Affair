@@ -19,7 +19,7 @@ function hashString(input: string): number {
   return Math.abs(h);
 }
 
-/** Deterministically derives a rich expressive mini-me avatar from a player's codename/outfit tag. */
+
 export function buildAvatarFromSeed(seed: string, outfitHint = ''): AvatarConfig {
   const h = hashString(seed || 'Agent');
   const lower = outfitHint.toLowerCase();
@@ -120,10 +120,10 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
         }}
       >
         <svg viewBox="0 0 80 92" className="w-full h-full overflow-visible">
-          {/* Ground shadow */}
+
           <ellipse cx="40" cy="86" rx="22" ry="4.5" fill="rgba(0,0,0,0.34)" />
 
-          {/* Back hair for bob/wavy/curly */}
+
           {config.hairStyle === 'bob' && (
             <path d="M21 30c0-14 38-14 38 0l2 19H19l2-19z" fill={config.hairColor} stroke="#141115" strokeWidth="2.2" />
           )}
@@ -139,7 +139,7 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             </g>
           )}
 
-          {/* Outfit body */}
+
           <path
             d={
               config.outfit === 'cape'
@@ -154,7 +154,7 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             strokeLinejoin="round"
           />
 
-          {/* Outfit detail lines */}
+
           {config.outfit === 'puffer' && (
             <g stroke="#141115" strokeWidth="1.5" opacity="0.55">
               <line x1="23" y1="60" x2="57" y2="60" />
@@ -183,7 +183,7 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             </g>
           )}
 
-          {/* Scarf accessory */}
+
           {config.accessory === 'scarf' && (
             <g>
               <rect x="25" y="45" width="30" height="8.5" rx="4" fill={trim} stroke="#141115" strokeWidth="2" />
@@ -191,10 +191,10 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             </g>
           )}
 
-          {/* Head */}
+
           <ellipse cx="40" cy="31" rx="16.5" ry="17.5" fill={config.skin} stroke="#141115" strokeWidth="2.4" />
 
-          {/* Cheek blush */}
+
           {!isImpostor && (
             <>
               <ellipse cx="30" cy="36" rx="3" ry="1.8" fill="#E76F51" opacity="0.35" />
@@ -202,7 +202,7 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             </>
           )}
 
-          {/* Front Hair */}
+
           {config.hairStyle === 'short' && (
             <path d="M23 28 Q24 12 40 12 Q56 12 57 28 Q50 20 40 22 Q30 20 23 28 Z" fill={config.hairColor} stroke="#141115" strokeWidth="2.2" />
           )}
@@ -222,7 +222,7 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             <path d="M24 25 Q32 16 40 18 Q48 16 56 25 Q48 21 40 22 Q32 21 24 25 Z" fill={config.hairColor} stroke="#141115" strokeWidth="2" />
           )}
 
-          {/* Beanie / Beret / Headphones */}
+
           {config.accessory === 'beanie' && (
             <g>
               <path d="M22 23 Q24 6 40 6 Q56 6 58 23 Z" fill={trim} stroke="#141115" strokeWidth="2.2" />
@@ -241,7 +241,7 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             </g>
           )}
 
-          {/* Impostor Masquerade Mask OR Normal Eyes/Expression */}
+
           {isImpostor ? (
             <g>
               <path
@@ -255,13 +255,13 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
             </g>
           ) : (
             <g>
-              {/* Eyes */}
+
               <circle cx="34" cy="31.5" r="2.3" fill="#18141A" />
               <circle cx="46" cy="31.5" r="2.3" fill="#18141A" />
               <circle cx="34.7" cy="30.8" r="0.8" fill="#FFFFFF" />
               <circle cx="46.7" cy="30.8" r="0.8" fill="#FFFFFF" />
 
-              {/* Eyebrows / Mouth by mood */}
+
               {activeMood === 'suspicious' && (
                 <g stroke="#18141A" strokeWidth="1.8" strokeLinecap="round">
                   <line x1="30" y1="26" x2="37" y2="27.5" />
@@ -279,7 +279,7 @@ export const AgentAvatar: React.FC<AgentAvatarProps> = ({
                 <circle cx="40" cy="40.5" r="2.3" fill="none" stroke="#18141A" strokeWidth="2" />
               )}
 
-              {/* Glasses */}
+
               {config.glasses && (
                 <g fill="rgba(255,255,255,0.12)" stroke="#18141A" strokeWidth="1.8">
                   <circle cx="34" cy="31.5" r="5" />

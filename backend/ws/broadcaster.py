@@ -1,5 +1,3 @@
-"""API Gateway WebSocket message delivery for Pair Affair."""
-
 import json
 import os
 from typing import Any
@@ -34,7 +32,7 @@ def _players_table():
 
 
 def _event_bytes(event_type: str, payload: dict) -> bytes:
-    # This envelope matches the frontend WsEvent discriminated union.
+
     return json.dumps({"type": event_type, "payload": payload}).encode("utf-8")
 
 
@@ -61,7 +59,7 @@ def _find_players_by_connection(conn_id: str) -> list[dict[str, Any]]:
 
 
 def _remove_connection_id(conn_id: str) -> None:
-    """Remove only matching stale IDs; never alter a player's game status."""
+
     table = _players_table()
     for player in _find_players_by_connection(conn_id):
         try:
@@ -90,7 +88,7 @@ def _post_to_connection(conn_id: str, data: bytes) -> None:
 
 
 def broadcast_to_room(room_code: str, event_type: str, payload: dict) -> None:
-    """Broadcast an event to all active, connected players in a room."""
+
     table = _players_table()
     request: dict[str, Any] = {
         "KeyConditionExpression": Key("room_code").eq(room_code),
@@ -108,5 +106,5 @@ def broadcast_to_room(room_code: str, event_type: str, payload: dict) -> None:
 
 
 def send_to_player(conn_id: str, event_type: str, payload: dict) -> None:
-    """Send an event directly to a connection ID."""
+
     _post_to_connection(conn_id, _event_bytes(event_type, payload))

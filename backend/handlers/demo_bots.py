@@ -1,5 +1,3 @@
-"""Fictional winter-party demo personas for PAIR AFFAIR."""
-
 from copy import deepcopy
 
 
@@ -224,5 +222,5 @@ _WINTER_PARTY_BOTS = (
 
 
 def get_18_winter_party_bots() -> list[dict]:
-    """Return fresh copies of the 18 fictional winter-party personas."""
+
     return deepcopy(list(_WINTER_PARTY_BOTS))

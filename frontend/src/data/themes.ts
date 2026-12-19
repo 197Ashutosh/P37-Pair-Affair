@@ -1,9 +1,6 @@
 import type { ThemeId, ThemeSpec } from '../types/ui';
 
-/**
- * Bright, sunlit, colourful, handcrafted low-poly festival world themes!
- * Zero dark cyberpunk/purple-gradient/SaaS themes.
- */
+
 export const THEMES: Record<ThemeId, ThemeSpec> = {
   winter: {
     id: 'winter',
@@ -16,11 +13,11 @@ export const THEMES: Record<ThemeId, ThemeSpec> = {
     surfaceAlt: '#FFF3D4',
     ink: '#2D241E',
     inkMuted: '#6E5542',
-    primary: '#1FAF73',   // Fresh emerald green
-    secondary: '#FF9A3C', // Tangerine orange
-    accent: '#FFD166',    // Sunshine yellow
-    danger: '#F04E5E',    // Strawberry red (Impostor)
-    success: '#52C44D',   // Leafy green
+    primary: '#1FAF73',
+    secondary: '#FF9A3C',
+    accent: '#FFD166',
+    danger: '#F04E5E',
+    success: '#52C44D',
     border: '#593822',
     motif: 'snow',
     ambientMood: 'winter',

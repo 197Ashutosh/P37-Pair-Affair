@@ -20,10 +20,10 @@ export const PartyVenueScene: React.FC<PartyVenueSceneProps> = ({
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     >
-      {/* Obsidian Base + Tactical Grid */}
+
       <div className="absolute inset-0 noir-bg" />
 
-      {/* Atmospheric Spotlight Cones */}
+
       <div
         className="absolute -top-32 left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full blur-[90px] transition-colors duration-700"
         style={{
@@ -35,7 +35,7 @@ export const PartyVenueScene: React.FC<PartyVenueSceneProps> = ({
         }}
       />
 
-      {/* Side Accent Rim Lights */}
+
       {!compact && (
         <>
           <div className="absolute bottom-[-120px] -left-24 w-72 h-72 rounded-full bg-neon-cyan/10 blur-[100px]" />
@@ -43,7 +43,7 @@ export const PartyVenueScene: React.FC<PartyVenueSceneProps> = ({
         </>
       )}
 
-      {/* Subtle Tactical Targeting Reticle Watermark */}
+
       {!compact && (
         <svg
           viewBox="0 0 400 400"
@@ -58,10 +58,10 @@ export const PartyVenueScene: React.FC<PartyVenueSceneProps> = ({
         </svg>
       )}
 
-      {/* Animated Subtle CRT Scanlines */}
+
       <div className="absolute inset-0 noir-scanlines opacity-60" />
 
-      {/* Deep Cinematic Vignette */}
+
       <div className="absolute inset-0 noir-vignette" />
     </div>
   );

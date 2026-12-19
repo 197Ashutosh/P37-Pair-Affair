@@ -123,7 +123,7 @@ export function getWorldPalette(themeId: ThemeId): WorldPalette {
       exposure: 1.12,
     };
   }
-  // Festival (golden dusk lights, warm cozy streets, fairy garlands, snow/sparks)
+
   return {
     mode: 'festival',
     sky: themeId === 'lohri' ? 0x2d161b : 0x1e1930,
@@ -152,7 +152,7 @@ export function getWorldPalette(themeId: ThemeId): WorldPalette {
   };
 }
 
-/** Procedural high-detail architectural window facade texture (lit offices / warm rooms / club neon). */
+
 export function createFacadeTexture(
   mode: WorldModeTheme,
   seed: number,
@@ -163,7 +163,7 @@ export function createFacadeTexture(
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Base cladding
+
   if (mode === 'tech') {
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, '#0f2942');
@@ -187,7 +187,7 @@ export function createFacadeTexture(
   }
   ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle architectural horizontal floor slabs
+
   const cols = 6;
   const rows = 8;
   const cellW = 256 / cols;
@@ -220,7 +220,7 @@ export function createFacadeTexture(
       const padY = 6;
       ctx.fillRect(c * cellW + padX, r * cellH + padY, cellW - padX * 2, cellH - padY * 2);
 
-      // Subtle glass sheen diagonal
+
       if (lit) {
         ctx.fillStyle = 'rgba(255,255,255,0.22)';
         ctx.fillRect(c * cellW + padX, r * cellH + padY, (cellW - padX * 2) * 0.35, cellH - padY * 2);
@@ -235,7 +235,7 @@ export function createFacadeTexture(
   return tex;
 }
 
-/** Realistic multi-tiered evergreen pine tree with tapered bark trunk, branches, and theme accents. */
+
 export function buildRealisticPineTree(
   x: number,
   z: number,
@@ -247,7 +247,7 @@ export function buildRealisticPineTree(
   g.position.set(x, 0, z);
   g.scale.setScalar(scale);
 
-  // Tapered dark bark trunk with roots collar
+
   const barkMat = track(new THREE.MeshStandardMaterial({ color: 0x4b3322, roughness: 0.92 }));
   const trunk = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.38, 2.2, 9)), barkMat);
   trunk.position.y = 1.1;
@@ -258,7 +258,7 @@ export function buildRealisticPineTree(
   rootBase.position.y = 0.22;
   g.add(rootBase);
 
-  // 6 sculpted overlapping foliage tiers with subtle hue variation for realism
+
   const greens =
     mode === 'tech'
       ? [0x0f3d4c, 0x114d5e, 0x155d6e, 0x1a7284]
@@ -289,7 +289,7 @@ export function buildRealisticPineTree(
     cone.receiveShadow = true;
     g.add(cone);
 
-    // Subtle rim highlight / snow cap on festival trees or neon edge dots on tech/club trees
+
     if (mode === 'festival' && idx % 2 === 1) {
       const snow = new THREE.Mesh(
         track(new THREE.ConeGeometry(r * 0.72, h * 0.28, 9)),
@@ -301,7 +301,7 @@ export function buildRealisticPineTree(
     }
   });
 
-  // Glowing micro-ornaments / LED berries
+
   if (mode === 'festival' || mode === 'club' || mode === 'tech') {
     const bulbColor = mode === 'tech' ? 0x22d3ee : mode === 'club' ? 0xff3d9a : 0xffd166;
     const bulbMat = track(new THREE.MeshBasicMaterial({ color: bulbColor }));
@@ -318,7 +318,7 @@ export function buildRealisticPineTree(
   return g;
 }
 
-/** Realistic broad-canopy boulevard tree (organic trunk + clustered icosahedron canopy). */
+
 export function buildCanopyTree(
   x: number,
   z: number,
@@ -336,7 +336,7 @@ export function buildCanopyTree(
   trunk.castShadow = true;
   g.add(trunk);
 
-  // Two angled side branches
+
   [-0.55, 0.55].forEach((dir) => {
     const br = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.14, 1.1, 6)), barkMat);
     br.position.set(dir * 0.55, 2.35, 0);
@@ -378,7 +378,7 @@ export function buildCanopyTree(
   return g;
 }
 
-/** Multi-tier realistic architectural building with lit window texture, cornice, rooftop penthouse, and accent strip. */
+
 export function buildDetailedBuilding(
   bx: number,
   bz: number,
@@ -409,32 +409,32 @@ export function buildDetailedBuilding(
     mode === 'tech' ? 0x22d3ee : mode === 'club' ? 0xff3d9a : mode === 'custom' ? 0x2dd4bf : 0xffd166;
   const accentMat = track(new THREE.MeshBasicMaterial({ color: accentColor }));
 
-  // Ground podium / lobby base
+
   const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(bw + 0.8, 1.4, bd + 0.8)), trimMat);
   plinth.position.y = 0.7;
   plinth.receiveShadow = true;
   g.add(plinth);
 
-  // Main tower shaft
+
   const shaft = new THREE.Mesh(track(new THREE.BoxGeometry(bw, bh, bd)), wallMat);
   shaft.position.y = bh / 2 + 1.0;
   shaft.castShadow = true;
   shaft.receiveShadow = true;
   g.add(shaft);
 
-  // Upper setback / penthouse tier for silhouette realism
+
   const topH = Math.max(1.8, bh * 0.18);
   const penthouse = new THREE.Mesh(track(new THREE.BoxGeometry(bw * 0.68, topH, bd * 0.68)), trimMat);
   penthouse.position.y = bh + 1.0 + topH / 2;
   penthouse.castShadow = true;
   g.add(penthouse);
 
-  // Glowing roofline cornice strip
+
   const cornice = new THREE.Mesh(track(new THREE.BoxGeometry(bw + 0.4, 0.28, bd + 0.4)), accentMat);
   cornice.position.y = bh + 1.0;
   g.add(cornice);
 
-  // Rooftop antenna / spire on tech & club skyscrapers
+
   if (mode === 'tech' || mode === 'club' || seed % 2 === 0) {
     const mast = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.14, 4.2, 6)), trimMat);
     mast.position.set(0, bh + 1.0 + topH + 2.1, 0);
@@ -447,7 +447,7 @@ export function buildDetailedBuilding(
   return g;
 }
 
-/** Add theme-exclusive animated showcase props around the central plaza & districts. */
+
 export interface ThemeAnimatedHandles {
   update: (t: number, dt: number) => void;
 }
@@ -466,14 +466,14 @@ export function buildThemeShowcaseProps(
   let discoBall: THREE.Group | null = null;
 
   if (mode === 'tech') {
-    // Cyber ground grid overlay
+
     const grid = new THREE.GridHelper(120, 48, 0x22d3ee, 0x0ea5e9);
     grid.position.y = 0.05;
     (grid.material as THREE.Material).transparent = true;
     (grid.material as THREE.Material).opacity = 0.35;
     scene.add(grid);
 
-    // Floating holographic neural-core monument above central plaza
+
     const coreGroup = new THREE.Group();
     coreGroup.position.set(0, 6.2, 0);
     const outer = new THREE.Mesh(
@@ -488,7 +488,7 @@ export function buildThemeShowcaseProps(
     scene.add(coreGroup);
     animatedSpinners.push({ obj: coreGroup, speed: 0.55, bob: 0.35 });
 
-    // Glowing server racks + holographic computer workstations near plaza & Hackathon Campus
+
     const rackSpots: Array<[number, number, number]> = [
       [-14, 10, 0.2], [14, 10, -0.2], [19, 14, -0.5], [22, -4, -0.8],
       [-14, -10, 0.4], [14, -10, -0.4], [-9, 14, 0.0], [9, 14, 0.0],
@@ -498,7 +498,7 @@ export function buildThemeShowcaseProps(
       wg.position.set(rx, 0, rz);
       wg.rotation.y = rot;
 
-      // Desk / Server chassis
+
       const chassis = new THREE.Mesh(
         track(new THREE.BoxGeometry(2.4, idx % 2 === 0 ? 3.8 : 1.1, 1.2)),
         track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.75 }))
@@ -508,7 +508,7 @@ export function buildThemeShowcaseProps(
       wg.add(chassis);
 
       if (idx % 2 === 0) {
-        // Server rack blinking LED strips
+
         for (let l = 0; l < 4; l++) {
           const lm = track(new THREE.MeshBasicMaterial({ color: l % 2 === 0 ? 0x22d3ee : 0x34d399 }));
           ledMeshes.push({ mat: lm, phase: idx * 1.1 + l * 0.8 });
@@ -517,7 +517,7 @@ export function buildThemeShowcaseProps(
           wg.add(strip);
         }
       } else {
-        // Triple glowing holographic computer monitors / laptops!
+
         [-0.78, 0, 0.78].forEach((mx, mIdx) => {
           const holoCanvas = document.createElement('canvas');
           holoCanvas.width = 128;
@@ -542,7 +542,7 @@ export function buildThemeShowcaseProps(
           screen.rotation.y = mIdx === 0 ? 0.35 : mIdx === 2 ? -0.35 : 0;
           wg.add(screen);
         });
-        // Keyboard base glow
+
         const kb = new THREE.Mesh(
           track(new THREE.BoxGeometry(1.6, 0.06, 0.45)),
           track(new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }))
@@ -554,7 +554,7 @@ export function buildThemeShowcaseProps(
       scene.add(wg);
     });
 
-    // Floating holographic data cubes above campus
+
     for (let i = 0; i < 8; i++) {
       const cube = new THREE.Mesh(
         track(new THREE.BoxGeometry(0.75, 0.75, 0.75)),
@@ -566,7 +566,7 @@ export function buildThemeShowcaseProps(
       animatedSpinners.push({ obj: cube, speed: 0.9 + (i % 3) * 0.2, bob: 0.5 });
     }
   } else if (mode === 'club') {
-    // Pulsing LED dancefloor tiles across central & fest avenue!
+
     const tileColors = [0xff3d9a, 0x22d3ee, 0xa855f7, 0xfbbf24];
     for (let gx = -3; gx <= 3; gx++) {
       for (let gz = -3; gz <= 3; gz++) {
@@ -580,7 +580,7 @@ export function buildThemeShowcaseProps(
       }
     }
 
-    // Giant rotating mirrored disco ball above central club plaza
+
     discoBall = new THREE.Group();
     discoBall.position.set(0, 10.5, 0);
     const sphere = new THREE.Mesh(
@@ -604,7 +604,7 @@ export function buildThemeShowcaseProps(
     discoBall.add(sphere, haloRing);
     scene.add(discoBall);
 
-    // Animated 3D Equalizer Bars framing the club stage & reveal plaza
+
     const eqColors = [0xff3d9a, 0x22d3ee, 0xa855f7, 0xfbbf24];
     for (let i = 0; i < 12; i++) {
       const bar = new THREE.Mesh(
@@ -616,7 +616,7 @@ export function buildThemeShowcaseProps(
       eqBars.push(bar);
     }
 
-    // Sweeping club laser spotlight cones into the night sky
+
     const laserColors = [0xff3d9a, 0x22d3ee, 0xc084fc, 0xfbbf24];
     [[-12, 8], [12, 8], [-12, -14], [12, -14]].forEach(([lx, lz], i) => {
       const beam = new THREE.Mesh(
@@ -636,7 +636,7 @@ export function buildThemeShowcaseProps(
       laserBeams.push(beam);
     });
   } else {
-    // Festival & Custom: Draped catenary fairy-light garlands between streetlamps + glowing floating lanterns
+
     const wireMat = track(new THREE.LineBasicMaterial({ color: 0x3b2f2f }));
     const bulbWarm = track(new THREE.MeshBasicMaterial({ color: 0xffe08a }));
     const bulbAlt = track(new THREE.MeshBasicMaterial({ color: mode === 'custom' ? 0x2dd4bf : 0xff6b5a }));
@@ -665,7 +665,7 @@ export function buildThemeShowcaseProps(
       scene.add(new THREE.Line(lineGeo, wireMat));
     }
 
-    // Floating warm sky lanterns rising gently around the plaza
+
     for (let i = 0; i < 14; i++) {
       const lan = new THREE.Mesh(
         track(new THREE.CylinderGeometry(0.32, 0.24, 0.65, 8)),

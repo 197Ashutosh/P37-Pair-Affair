@@ -21,7 +21,7 @@ body,
   overscroll-behavior: none;
 }
 
-/* Sleek mature urban HUD overlays — thin warm borders, crisp legibility, zero toy bloat */
+
 .urban-pill {
   background: rgba(29, 27, 25, 0.78);
   backdrop-filter: blur(10px);
@@ -80,7 +80,7 @@ body,
   box-shadow: 0 0 0 3px rgba(238, 123, 48, 0.2);
 }
 
-/* Compatibility aliases for existing game overlays */
+
 .game-panel {
   background: rgba(250, 243, 232, 0.96);
   color: #231d1a;

@@ -1,5 +1,3 @@
-"""Graph math engine: Outlier-to-Impostor picker, Blossom matching, Set-Cover clues, and <80ms Auto-Heal."""
-
 from __future__ import annotations
 
 import hashlib
@@ -16,7 +14,7 @@ def _pair_key(id_a: str, id_b: str) -> tuple[str, str]:
 
 
 def _deterministic_cipher(seed_str: str) -> tuple[str, str]:
-    """Generate a split spy cipher code (e.g. 'FROST-9K') and 4-digit handshake PIN."""
+
     digest = hashlib.sha256(seed_str.encode("utf-8")).hexdigest().upper()
     prefixes = ("FROST", "NOVA", "BLIZZ", "CIPHER", "EMBER", "GLINT", "AURORA", "PRISM")
     prefix = prefixes[int(digest[:2], 16) % len(prefixes)]
@@ -30,10 +28,7 @@ def assign_roles_with_outlier_impostors(
     weight_matrix: np.ndarray,
     seed: int | None = None,
 ) -> dict[str, Any]:
-    """Pick K=1 Impostor (N<=6) or K=2 (7<=N<=25) using Top-3 compatibility outliers + noise.
 
-    Returns {agent_ids, impostor_ids, roles, compatibility_scores}.
-    """
     n = len(players)
     if n == 0:
         return {"agent_ids": [], "impostor_ids": [], "roles": {}, "compatibility_scores": {}}
@@ -87,9 +82,7 @@ def solve_round_matching(
     comp_matrix: np.ndarray | None = None,
     energy_matrix: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Run Blossom max-weight matching on Field Agents, inject Impostors as Roaming Wildcards,
-    and form 4-person squads in Round 2.
-    """
+
     t0 = time.perf_counter()
     all_ids = list(player_ids) if player_ids is not None else (list(agents) + list(impostors))
     id_to_idx = {pid: idx for idx, pid in enumerate(all_ids)}
@@ -99,7 +92,7 @@ def solve_round_matching(
         for u, v in past_edges:
             past_set.add(_pair_key(str(u), str(v)))
 
-    # Build Field Agent graph pruning past edges where possible.
+
     graph = nx.Graph()
     for aid in agents:
         graph.add_node(aid)
@@ -113,7 +106,7 @@ def solve_round_matching(
             w = max(0.01, float(weight_matrix[i, j]))
             graph.add_edge(u, v, weight=w)
 
-    # Fallback: if pruning left any agent isolated, re-allow past edges with reduced weight.
+
     for aid in agents:
         if graph.degree(aid) == 0:
             i = id_to_idx[aid]
@@ -129,7 +122,7 @@ def solve_round_matching(
     matched_agents = {node for u, v in matched_pairs for node in (u, v)}
     unmatched_agents = [aid for aid in agents if aid not in matched_agents]
 
-    # Pair any odd-remainder Field Agent with an Impostor wildcard without repeating past edges.
+
     remaining_impostors = list(impostors)
     wildcard_pairs: list[tuple[str, str]] = []
     while unmatched_agents and remaining_impostors:
@@ -143,7 +136,7 @@ def solve_round_matching(
             wildcard_pairs.append((odd_agent, imp))
             continue
 
-        # If all remaining impostors already paired with odd_agent, swap 1 matched pair to stay fresh.
+
         imp = remaining_impostors.pop(0)
         swapped = False
         for m_idx, (u, v) in enumerate(matched_pairs):
@@ -160,7 +153,7 @@ def solve_round_matching(
         if not swapped:
             wildcard_pairs.append((odd_agent, imp))
 
-    # Any remaining Impostors roam by targeting their highest-compatibility non-past agent.
+
     for imp in remaining_impostors:
         imp_idx = id_to_idx[imp]
         candidates = [aid for aid in agents if _pair_key(imp, aid) not in past_set] or list(agents)
@@ -199,7 +192,7 @@ def solve_round_matching(
             }
         )
 
-    # In Round 2+, merge compatible pairs into 4-person squads by highest inter-pair affinity.
+
     squads: dict[str, list[str]] = {}
     if round_num >= 2 and len(edges) >= 2:
         pair_groups = [e for e in edges]
@@ -236,7 +229,7 @@ def solve_round_matching(
             )
             assigned_pair_indices.update({p1, p2})
 
-        # Attach any leftover odd pair to the closest existing squad.
+
         for idx, edge in enumerate(pair_groups):
             if idx in assigned_pair_indices:
                 continue
@@ -263,17 +256,17 @@ def generate_set_cover_clues(
     impostor_ids: list[str] | set[str],
     num_clues: int = 4,
 ) -> list[dict[str, Any]]:
-    """Greedy Minimum Set Cover choosing distinguishing traits so ~3 handshakes isolate Impostors."""
+
     imp_set = {str(x) for x in impostor_ids}
     innocents = [p for p in players if str(p.get("player_id", "")) not in imp_set]
     impostors = [p for p in players if str(p.get("player_id", "")) in imp_set]
     if not innocents or not impostors:
         return []
 
-    # Candidate predicates (trait description -> set of innocent player IDs eliminated as suspects).
+
     predicates: list[tuple[str, set[str]]] = []
 
-    # 1. Trait assertions true of at least one impostor (narrows suspects down to matching players).
+
     imp_intents = {str(p.get("intent_mode", "")) for p in impostors if p.get("intent_mode")}
     if imp_intents:
         cleared = {str(p["player_id"]) for p in innocents if str(p.get("intent_mode", "")) not in imp_intents}
@@ -282,7 +275,7 @@ def generate_set_cover_clues(
                 (f"Intel intercept: Every Impostor queued under '{', '.join(sorted(imp_intents))}'.", cleared)
             )
 
-    # 2. Outfit/color traits absent from all impostors (clears wearers immediately).
+
     imp_outfits = {str(p.get("outfit_tag", "")).lower() for p in impostors}
     outfit_tokens = set()
     for p in innocents:
@@ -295,7 +288,7 @@ def generate_set_cover_clues(
             if len(cleared) >= 2:
                 predicates.append((f"CCTV sweep: No Impostor is wearing '{tok}'.", cleared))
 
-    # 3. Social battery range bounds shared by impostors.
+
     imp_batteries = [int(p.get("social_battery", 3) or 3) for p in impostors]
     min_b, max_b = min(imp_batteries), max(imp_batteries)
     cleared_bat = {
@@ -308,7 +301,7 @@ def generate_set_cover_clues(
             (f"Biometric ping: Impostor social battery is strictly between {min_b} and {max_b}.", cleared_bat)
         )
 
-    # 4. Skill-based traits absent from impostors.
+
     imp_skills = {str(s).lower() for p in impostors for s in (p.get("has_skills") or [])}
     skill_counts: dict[str, set[str]] = {}
     for p in innocents:
@@ -320,7 +313,7 @@ def generate_set_cover_clues(
         if len(cleared) >= 2:
             predicates.append((f"Skill audit: None of the Impostors listed '{sk}'.", cleared))
 
-    # Greedy set cover over all innocent player IDs.
+
     uncovered = {str(p["player_id"]) for p in innocents}
     selected: list[dict[str, Any]] = []
     remaining_preds = list(predicates)
@@ -341,7 +334,7 @@ def generate_set_cover_clues(
             }
         )
 
-    # Ensure at least 3 clean clues exist even in homogeneous lobbies.
+
     imp_codenames = [str(p.get("codename", "Unknown")) for p in impostors]
     fallback_idx = 1
     while len(selected) < 3 and innocents:
@@ -402,11 +395,7 @@ def heal_dropped_players_batch(
     weight_matrix: np.ndarray,
     player_ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Degree-preserving Alternating Augmenting-Path Auto-Heal (<80ms) for 1 or more dropouts.
 
-    Searches 1-hop and 3-hop alternating paths (orphan -- u == v -- free) to maximize net
-    matching weight without resetting unrelated pairs, and reports optimality ratio vs full Blossom.
-    """
     t0 = time.perf_counter()
     dropped_set = {str(d) for d in dropped_ids}
     all_ids = list(player_ids) if player_ids is not None else [str(p.get("player_id", "")) for p in players]
@@ -422,7 +411,7 @@ def heal_dropped_players_batch(
     round_num = int(updated_edges[0].get("round_num", 1)) if updated_edges else 1
 
     orphans: list[str] = []
-    # Track 1-to-1 primary matching edges separately from roaming wildcards.
+
     primary_partner: dict[str, str] = {}
     unaffected_edge_keys: set[str] = set()
     initial_unaffected_count = 0
@@ -443,7 +432,7 @@ def heal_dropped_players_batch(
                 primary_partner[a] = b
                 primary_partner[b] = a
 
-    # Any orphan that still holds another primary edge is not truly free.
+
     free_nodes: list[str] = [
         pid for pid in sorted(active_players) if pid not in primary_partner
     ]
@@ -465,7 +454,7 @@ def heal_dropped_players_batch(
         other_free = [f for f in free_nodes if f != orphan and f not in primary_partner]
 
         if other_free:
-            # Evaluate best 1-hop direct augmenting edge vs best 3-hop alternating path.
+
             best_gain = -1.0
             best_plan: tuple[int, tuple[Any, ...]] | None = None
 
@@ -475,7 +464,7 @@ def heal_dropped_players_batch(
                     best_gain = gain_1
                     best_plan = (1, (f,))
 
-            # 3-hop alternating path: orphan -- u == v -- f (only break non-handshaked edges).
+
             mutable_pairs = [
                 (e["player_a"], e["player_b"], e["edge_key"])
                 for e in updated_edges
@@ -484,7 +473,7 @@ def heal_dropped_players_batch(
                 and e["player_a"] in primary_partner
                 and primary_partner.get(e["player_a"]) == e["player_b"]
             ]
-            # Limit candidate pairs to top-10 by weight proximity for guaranteed <5ms latency.
+
             for u, v, ekey in mutable_pairs[:10]:
                 for f in other_free:
                     w_uv = _edge_weight(u, v)
@@ -528,7 +517,7 @@ def heal_dropped_players_batch(
                 healed_edges.extend([e_a, e_b])
                 max_hops = max(max_hops, 3)
         else:
-            # Odd active node count: pair orphan as a wildcard bridge with best active partner.
+
             candidates = [pid for pid in active_players if pid != orphan]
             if candidates:
                 best_partner = max(candidates, key=lambda pid: _edge_weight(orphan, pid))
@@ -539,7 +528,7 @@ def heal_dropped_players_batch(
                 healed_edges.append(new_e)
                 max_hops = max(max_hops, 1)
 
-    # Measure optimality ratio against full global Blossom on remaining active nodes.
+
     preserved_count = max(0, initial_unaffected_count - len(broken_keys))
     preserved_pct = (
         round((preserved_count / initial_unaffected_count) * 100.0, 2)
@@ -562,7 +551,7 @@ def heal_dropped_players_batch(
     global_weight = sum(_edge_weight(u, v) for u, v in global_match)
     optimality_ratio = round(min(1.0, repaired_weight / global_weight), 4) if global_weight > 0 else 1.0
 
-    # Verify strict degree-1 invariant on all primary (non-wildcard) edges.
+
     degree_map: dict[str, int] = {}
     for e in updated_edges:
         if e.get("status") in {"DROPPED", "REWIRED", "ARCHIVED"} or e.get("is_wildcard"):
@@ -595,7 +584,7 @@ def heal_dropped_player(
     weight_matrix: np.ndarray,
     player_ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Local Augmenting-Path repair rewiring an orphaned partner in <80ms without resetting active pairs."""
+
     return heal_dropped_players_batch(
         dropped_ids=[dropped_id],
         active_edges=active_edges,

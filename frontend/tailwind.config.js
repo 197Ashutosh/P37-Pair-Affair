@@ -1,10 +1,9 @@
-/** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
-        // Mature warm urban festival palette (no childish cartoon colors, no purple/blue neon)
+
         urban: '#21262D',
         cream: '#FAF3E8',
         parchment: '#F1E6D2',

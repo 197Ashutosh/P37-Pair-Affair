@@ -54,7 +54,7 @@ export const FestiveShell: React.FC<FestiveShellProps> = ({
     >
       <ThemeBackdrop theme={theme} moodOverride={moodOverride} />
 
-      {/* Bright playful top header bar */}
+
       <header className="relative z-20 shrink-0 px-3 pt-2.5 sm:px-5">
         <div
           className={`mx-auto ${wide ? 'max-w-[1480px]' : 'max-w-md'} game-hud-pill rounded-2xl px-3 py-2 flex items-center justify-between gap-2`}
@@ -85,7 +85,7 @@ export const FestiveShell: React.FC<FestiveShellProps> = ({
         </div>
       </header>
 
-      {/* Auto-Heal Banner */}
+
       <AnimatePresence>
         {state.autoHealNotice && (
           <motion.div
@@ -118,7 +118,7 @@ export const FestiveShell: React.FC<FestiveShellProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Signal Jammer Sabotage Overlay */}
+
       <AnimatePresence>
         {state.signalJamMessage && (
           <motion.div
@@ -150,7 +150,7 @@ export const FestiveShell: React.FC<FestiveShellProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Main Content */}
+
       <main
         className={`relative z-20 flex-1 w-full mx-auto px-3 sm:px-5 ${
           wide
@@ -163,7 +163,7 @@ export const FestiveShell: React.FC<FestiveShellProps> = ({
         {children}
       </main>
 
-      {/* Playful Bottom Navigation Dock */}
+
       {showNav && !wide && (
         <nav
           aria-label="Game Navigation"

@@ -473,7 +473,7 @@ function ensureTwentyOnePlayers(room: MockRoomState) {
       });
     }
   });
-  // Ensure at least 21 nodes in War-Room by adding 2 party guests if only 19 exist
+
   if (room.players.length < 21) {
     const extras: Array<Omit<MockPlayer, 'id' | 'role' | 'status'>> = [
       {
@@ -582,7 +582,7 @@ export const mockStore = {
       room.players.unshift(updatedPlayer);
     }
 
-    // Seed a handful of lively lobby peers so the lobby feels festive immediately
+
     if (room.players.length < 7) {
       DEMO_BOT_PROFILES.slice(0, 6).forEach((bot, idx) => {
         if (!room.players.some((p) => p.codename === bot.codename)) {
@@ -752,7 +752,7 @@ export const mockStore = {
     const healMs = 64;
     room.heal_ms = healMs;
 
-    // Rewire edges connected to dropped nodes into golden HEALED edges
+
     const activePool = room.players.filter((p) => p.status === 'ACTIVE');
     room.edges = room.edges.map((edge, idx) => {
       const srcDropped = toDrop.some((d) => d.id === edge.source);

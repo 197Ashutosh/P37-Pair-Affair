@@ -65,7 +65,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [webglError, setWebglError] = useState(false);
 
-  // Refs for fresh props without recreating the entire WebGL world
+
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const peersRef = useRef(peers);
@@ -117,7 +117,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       return d;
     };
 
-    // === SUNLIT MAGICAL LIGHTING ===
+
     const hemi = new THREE.HemisphereLight(0xdff8ff, 0x62b856, 1.05);
     scene.add(hemi);
 
@@ -136,17 +136,17 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     sun.shadow.bias = -0.0005;
     scene.add(sun);
 
-    // Warm rim fill from bonfire side
+
     const bonfireLight = new THREE.PointLight(0xff9a3c, 22, 22, 1.4);
     bonfireLight.position.set(-24, 3.2, 4);
     scene.add(bonfireLight);
 
-    // Stage spotlight
+
     const stageLight = new THREE.PointLight(0xffe066, 18, 22, 1.3);
     stageLight.position.set(-14, 7, -24);
     scene.add(stageLight);
 
-    // === ANIMATED TURQUOISE OCEAN ===
+
     const waterGeo = track(new THREE.PlaneGeometry(240, 240, 30, 30));
     waterGeo.rotateX(-Math.PI / 2);
     const waterMat = track(
@@ -165,14 +165,14 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       (waterGeo.attributes.position as THREE.BufferAttribute).array
     );
 
-    // === BUILD 6 COLOURFUL INTERCONNECTED ISLANDS ===
+
     const foamMat = track(new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.72 }));
 
     for (const isl of ISLANDS) {
       const grp = new THREE.Group();
       grp.position.set(isl.x, 0, isl.z);
 
-      // Rocky warm cliff base dipping into ocean
+
       const cliffGeo = track(new THREE.CylinderGeometry(isl.radius, isl.radius + 1.35, 3.2, 18));
       const cliffMat = track(new THREE.MeshStandardMaterial({ color: isl.cliffColor, flatShading: true, roughness: 0.9 }));
       const cliff = new THREE.Mesh(cliffGeo, cliffMat);
@@ -180,7 +180,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       cliff.receiveShadow = true;
       grp.add(cliff);
 
-      // Sandy buttercream shoreline rim
+
       const sandGeo = track(new THREE.CylinderGeometry(isl.radius + 0.18, isl.radius + 0.35, 0.38, 18));
       const sandMat = track(new THREE.MeshStandardMaterial({ color: isl.sandColor, flatShading: true, roughness: 0.85 }));
       const sand = new THREE.Mesh(sandGeo, sandMat);
@@ -188,7 +188,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       sand.receiveShadow = true;
       grp.add(sand);
 
-      // Lush grassy domed meadow top
+
       const grassGeo = track(new THREE.CylinderGeometry(isl.radius - 0.7, isl.radius + 0.05, 0.38, 18));
       const grassMat = track(new THREE.MeshStandardMaterial({ color: isl.grassColor, flatShading: true, roughness: 0.78 }));
       const grass = new THREE.Mesh(grassGeo, grassMat);
@@ -196,7 +196,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       grass.receiveShadow = true;
       grp.add(grass);
 
-      // Subtle foam ring where island meets water
+
       const foamGeo = track(new THREE.RingGeometry(isl.radius + 0.55, isl.radius + 1.45, 24));
       foamGeo.rotateX(-Math.PI / 2);
       const foam = new THREE.Mesh(foamGeo, foamMat);
@@ -206,7 +206,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       scene.add(grp);
     }
 
-    // === WOODEN ARCHED BRIDGES ===
+
     const woodMat = track(new THREE.MeshStandardMaterial({ color: 0xa46c3c, roughness: 0.8, flatShading: true }));
     const railMat = track(new THREE.MeshStandardMaterial({ color: 0x6f4526, roughness: 0.85 }));
     for (const b of BRIDGES) {
@@ -240,7 +240,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       }
     }
 
-    // === HELPER: COLOURFUL COZY COTTAGE WITH SNOW-DUSTED ROOF ===
+
     const snowMat = track(new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.65, flatShading: true }));
     const windowMat = track(new THREE.MeshBasicMaterial({ color: 0xffe58f }));
     const addCottage = (x: number, y: number, z: number, wallColor: number, roofColor: number, rotY = 0, scale = 1) => {
@@ -267,13 +267,13 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       roof.castShadow = true;
       g.add(roof);
 
-      // Light snow frosting on the peak!
+
       const cap = new THREE.Mesh(track(new THREE.ConeGeometry(1.15, 0.72, 4)), snowMat);
       cap.position.y = 3.98;
       cap.rotation.y = Math.PI / 4;
       g.add(cap);
 
-      // Cozy glowing door & windows
+
       const door = new THREE.Mesh(track(new THREE.BoxGeometry(0.7, 1.2, 0.12)), railMat);
       door.position.set(0, 0.6, 1.42);
       g.add(door);
@@ -287,13 +287,13 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       scene.add(g);
     };
 
-    // Festival Town Cottages (bright cheerful coral, buttercream, strawberry, aqua!)
+
     addCottage(-6.5, 0.85, -5.5, 0xfff3d4, 0xf04e5e, 0.35, 1.05);
     addCottage(6.5, 0.85, -5.0, 0xffd6b0, 0x2ec4c6, -0.45, 1.0);
     addCottage(-6.5, 0.85, 6.2, 0xd4f5e9, 0xff9a3c, 0.6, 0.95);
     addCottage(6.8, 0.85, 6.0, 0xfff8e1, 0xff6b5a, -0.7, 0.95);
 
-    // === SPINNING WINDMILL (Town landmark) ===
+
     const windmillGroup = new THREE.Group();
     windmillGroup.position.set(0, 0.85, -7.5);
     const millBody = new THREE.Mesh(
@@ -323,13 +323,13 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     windmillGroup.add(blades);
     scene.add(windmillGroup);
 
-    // === ARRIVAL HARBOUR: WELCOME ARCH, DOCK & BOBBING BOAT ===
+
     const dock = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.35, 5.2)), woodMat);
     dock.position.set(0, 0.45, 38.2);
     dock.receiveShadow = true;
     scene.add(dock);
 
-    // Welcome Portal Arch
+
     [-2.4, 2.4].forEach((ax) => {
       const pillar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.34, 4.2, 8)), railMat);
       pillar.position.set(ax, 2.6, 24);
@@ -344,7 +344,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     archBeam.castShadow = true;
     scene.add(archBeam);
 
-    // Cute bobbing red & ivory sailboat
+
     const boat = new THREE.Group();
     boat.position.set(9.5, WATER_Y + 0.35, 34);
     const hull = new THREE.Mesh(
@@ -368,7 +368,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     boat.add(sail);
     scene.add(boat);
 
-    // === BONFIRE PLAZA: CRACKLING FIRE & LOG BENCHES ===
+
     const firePit = new THREE.Mesh(
       track(new THREE.CylinderGeometry(1.5, 1.75, 0.45, 10)),
       track(new THREE.MeshStandardMaterial({ color: 0x807268, flatShading: true }))
@@ -397,7 +397,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       scene.add(bench);
     }
 
-    // === MATCHMAKING LIGHTHOUSE (Red & Ivory Striped + Rotating Golden Beam!) ===
+
     const lhGroup = new THREE.Group();
     lhGroup.position.set(18, 1.05, -24);
     for (let s = 0; s < 5; s++) {
@@ -429,7 +429,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     lhCap.position.y = 11.45;
     lhGroup.add(lhCap);
 
-    // Sweeping golden lighthouse beam
+
     const beamPivot = new THREE.Group();
     beamPivot.position.y = 10.2;
     const beamCone = new THREE.Mesh(
@@ -442,7 +442,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     lhGroup.add(beamPivot);
     scene.add(lhGroup);
 
-    // === GRAND REVEAL STAGE (Circular Celebration Platform + Floating Masks!) ===
+
     const stageDeck = new THREE.Mesh(
       track(new THREE.CylinderGeometry(6.2, 6.6, 0.7, 20)),
       track(new THREE.MeshStandardMaterial({ color: 0xfff2d0, roughness: 0.45 }))
@@ -472,7 +472,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     stageMaskRight.position.set(-12.9, 4.1, -25.8);
     scene.add(stageMaskRight);
 
-    // === TOWN QR FOUNTAIN + MARKET STALL ===
+
     const fountain = new THREE.Mesh(
       track(new THREE.CylinderGeometry(1.9, 2.1, 0.65, 14)),
       track(new THREE.MeshStandardMaterial({ color: 0xe6e0d4, flatShading: true }))
@@ -486,7 +486,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     fountainWater.position.set(0, 1.28, 2.2);
     scene.add(fountainWater);
 
-    // Striped festive cocoa stall
+
     const stallCounter = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 1.1, 1.2)), woodMat);
     stallCounter.position.set(4.6, 1.35, 1.2);
     stallCounter.castShadow = true;
@@ -500,7 +500,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     stallRoof.castShadow = true;
     scene.add(stallRoof);
 
-    // === MYSTERY ISLAND: CHEST & ROTATING COLLECTIBLE CLUE SCROLL ===
+
     const chest = new THREE.Mesh(
       track(new THREE.BoxGeometry(1.7, 1.1, 1.2)),
       track(new THREE.MeshStandardMaterial({ color: 0x8b5228, flatShading: true }))
@@ -523,7 +523,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     clueScrollMesh.rotation.z = Math.PI / 4;
     scene.add(clueScrollMesh);
 
-    // === SNOW-DUSTED LOW-POLY PINE TREES ACROSS ISLANDS ===
+
     const treePositions: Array<[number, number, number, number]> = [
       [-5.5, 0.65, 29, 1.0], [5.8, 0.65, 28, 0.9], [-6.8, 0.65, 23, 0.85], [6.2, 0.65, 22.5, 0.95],
       [-9.5, 0.85, -1.5, 1.15], [9.8, 0.85, -0.5, 1.05], [-10, 0.85, 7, 0.9], [9.5, 0.85, 7.5, 0.95],
@@ -562,7 +562,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       scene.add(t);
     });
 
-    // === PUFFY DRIFTING LOW-POLY CLOUDS ===
+
     const clouds: THREE.Group[] = [];
     const cloudMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 }));
     for (let i = 0; i < 8; i++) {
@@ -578,7 +578,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       scene.add(cg);
     }
 
-    // === LIGHT FESTIVE WINTER SNOWFALL ===
+
     const snowCount = 160;
     const snowPos = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
@@ -594,7 +594,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     );
     scene.add(snowPoints);
 
-    // === PLAYABLE PLAYER 3D AVATAR ===
+
     const myChar = buildArticulatedAvatar3D(myAvatar, {
       label: myCodename,
       isImpostor: myRole === 'IMPOSTOR',
@@ -602,7 +602,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     myChar.root.position.set(PLAYER_SPAWN.x, PLAYER_SPAWN.y, PLAYER_SPAWN.z);
     scene.add(myChar.root);
 
-    // === REAL CONNECTED PEER PLAYERS (NO FAKE BOTS!) ===
+
     const peerChars = new Map<string, { char: ArticulatedAvatar3D; data: WorldPeerPlayer }>();
     const syncPeers = () => {
       const incoming = peersRef.current.filter((p) => p.status !== 'DROPPED');
@@ -639,7 +639,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     };
     syncPeers();
 
-    // === INPUT STATE (KEYBOARD + TOUCH ORBIT) ===
+
     const keys = new Set<string>();
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -681,7 +681,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
     window.addEventListener('pointerup', onPtrUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
 
-    // Physics state
+
     let px = PLAYER_SPAWN.x;
     let pz = PLAYER_SPAWN.z;
     let py = PLAYER_SPAWN.y;
@@ -723,13 +723,13 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       const dt = Math.min(0.05, clock.getDelta());
       const t = clock.elapsedTime;
 
-      // Refresh real peers periodically without restarting scene
+
       if (t - lastPeerSync > 1.2) {
         lastPeerSync = t;
         syncPeers();
       }
 
-      // Animate world props
+
       blades.rotation.z = t * 1.15;
       beamPivot.rotation.y = t * 0.7;
       boat.position.y = WATER_Y + 0.35 + Math.sin(t * 1.8) * 0.14;
@@ -742,7 +742,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       stageMaskRight.position.y = 4.1 + Math.cos(t * 2.1) * 0.25;
       stageMaskRight.rotation.y = -t * 0.9;
 
-      // Clue scroll visibility & bobbing
+
       const scrollCollected = scrollsRef.current.includes('st-scroll-1');
       clueScrollMesh.visible = !scrollCollected;
       if (!scrollCollected) {
@@ -750,7 +750,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
         clueScrollMesh.rotation.y = t * 1.8;
       }
 
-      // Gentle ocean waves
+
       const wAttr = waterGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < wAttr.count; i++) {
         const ix = i * 3;
@@ -761,13 +761,13 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       }
       wAttr.needsUpdate = true;
 
-      // Drift clouds
+
       for (const c of clouds) {
         c.position.x += dt * 0.55;
         if (c.position.x > 64) c.position.x = -64;
       }
 
-      // Fall snow
+
       const sAttr = snowGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < snowCount; i++) {
         let sy = sAttr.getY(i) - dt * 1.8;
@@ -776,7 +776,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       }
       sAttr.needsUpdate = true;
 
-      // Handle external jump / emote triggers from mobile HUD
+
       if (jumpTriggerRef && jumpTriggerRef.current !== lastJumpSeq) {
         lastJumpSeq = jumpTriggerRef.current;
         triggerJump();
@@ -787,7 +787,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
         emoteUntil = t + 2.4;
       }
 
-      // === PLAYER MOVEMENT (ACTIVE IN EXPLORE MODE) ===
+
       let moveX = 0;
       let moveZ = 0;
       let isRunning = false;
@@ -801,7 +801,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
         if (keys.has('e') && !lastStationId) camYaw -= dt * 1.8;
         isRunning = keys.has('shift');
 
-        // Add mobile virtual joystick vector
+
         const joy = joystickInputRef?.current;
         if (joy && (Math.abs(joy.x) > 0.08 || Math.abs(joy.y) > 0.08)) {
           moveX += joy.x;
@@ -816,7 +816,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
       if (isMoving) {
         const nx = moveX / Math.max(1, inputMag);
         const nz = moveZ / Math.max(1, inputMag);
-        // Move relative to camera yaw
+
         const sinY = Math.sin(camYaw);
         const cosY = Math.cos(camYaw);
         const worldDX = nx * cosY + nz * sinY;
@@ -827,14 +827,14 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
         const nextZ = pz + worldDZ * speed * dt;
         const resolved = resolveObstacles(nextX, nextZ);
 
-        // Keep player strictly on walkable islands & bridges (never fall into deep sea!)
+
         const ground = getGroundHeight(resolved.x, resolved.z);
         if (ground !== null) {
           px = resolved.x;
           pz = resolved.z;
           if (onGround) py += (ground - py) * 0.25;
         } else {
-          // Try sliding along X or Z independently so bridges feel buttery smooth!
+
           const gx = getGroundHeight(resolved.x, pz);
           const gz = getGroundHeight(px, resolved.z);
           if (gx !== null) px = resolved.x;
@@ -848,7 +848,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
         }
       }
 
-      // Gravity & jump
+
       const curGround = getGroundHeight(px, pz) ?? PLAYER_SPAWN.y;
       vy -= 22 * dt;
       py += vy * dt;
@@ -870,7 +870,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
 
       myChar.updateAnimation(t, dt, animState, isMoving);
 
-      // Idle/cheer animations for real peers
+
       let pIdx = 0;
       for (const entry of peerChars.values()) {
         entry.char.updateAnimation(
@@ -882,7 +882,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
         pIdx++;
       }
 
-      // === PROXIMITY CHECKS (STATIONS & REAL PEERS) ===
+
       if (modeRef.current === 'explore') {
         let nearStation: QuestStationDef | null = null;
         let bestDist = Infinity;
@@ -916,7 +916,7 @@ export const IslandWorld3D: React.FC<IslandWorld3DProps> = ({
         }
       }
 
-      // === CINEMATIC CAMERA MODES ===
+
       if (modeRef.current === 'title') {
         const orbitA = t * 0.14;
         camera.position.set(Math.sin(orbitA) * 44, 21 + Math.sin(t * 0.3) * 2, Math.cos(orbitA) * 44);
