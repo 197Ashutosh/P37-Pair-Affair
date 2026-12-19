@@ -10,11 +10,10 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useGame } from '../context/GameContext';
 import { MATCHMAKING_LINES, pickRandom } from '../data/copy';
 import { getTheme } from '../data/themes';
-import { IslandWorld3D, type WorldPeerPlayer } from '../game/IslandWorld3D';
+import { CityWorld3D, type WorldPeerPlayer } from '../game/CityWorld3D';
 import { api } from '../services/api';
 import { soundEngine } from '../services/soundEngine';
 
-/** Live 3D Harbour Waiting Lobby — your adorable 3D avatar waves at real peers! */
 export const WaitingLobbyPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
   const roomCode = code.toUpperCase();
@@ -29,10 +28,9 @@ export const WaitingLobbyPage: React.FC = () => {
   useEffect(() => {
     setRoomMeta(roomCode);
     syncFromMock(roomCode);
-    soundEngine.startAmbient(theme.ambientMood);
-  }, [roomCode, setRoomMeta, syncFromMock, theme.ambientMood]);
+    soundEngine.startAmbient('christmas');
+  }, [roomCode, setRoomMeta, syncFromMock]);
 
-  // Real connected peers standing on the island harbour/town
   const peers: WorldPeerPlayer[] = useMemo(() => {
     return state.lobbyCodenames
       .filter((name) => name !== state.codename)
@@ -51,12 +49,12 @@ export const WaitingLobbyPage: React.FC = () => {
       await api.launchMission(roomCode, 1);
       soundEngine.playMatch();
       notify(pickRandom(MATCHMAKING_LINES[state.eventCategory]), {
-        subtext: 'Roles assigned! Entering the island hunt.',
+        subtext: 'Roles locked. City districts are live!',
         tone: 'match',
       });
       navigate(`/briefing/${roomCode}`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Need at least 2 real players.', {
+      notify(err instanceof Error ? err.message : 'Need at least 2 real players to launch.', {
         tone: 'error',
         persistent: true,
       });
@@ -75,8 +73,8 @@ export const WaitingLobbyPage: React.FC = () => {
             theme={theme}
             onComplete={() => {
               markIntroSeen();
-              notify(pickRandom(MATCHMAKING_LINES[state.eventCategory]), {
-                subtext: 'Welcome to Arrival Harbor!',
+              notify("IT'S GIVING CHRISTMAS ENERGY.", {
+                subtext: 'Christmas Winter Street — real players checking in live.',
                 tone: 'match',
               });
             }}
@@ -84,53 +82,52 @@ export const WaitingLobbyPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* LIVE 3D ARRIVAL HARBOR */}
-      <IslandWorld3D
+      {/* LIVE CHRISTMAS WINTER STREET LOBBY */}
+      <CityWorld3D
         mode="lobby"
         themeId={state.themeId}
         myCodename={state.codename}
         myAvatar={state.avatar}
         peers={peers}
+        screenHeadline="CHECK IN LIVE"
       />
 
-      {/* Minimal Top HUD */}
-      <div className="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2">
-        <div className="game-hud-pill rounded-2xl px-3 py-1.5 flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#52C44D] animate-pulse" />
-          <span className="font-display font-bold text-sm text-[#2D241E]">
-            Arrival Harbor &bull; {roomCode}
+      <div className="fixed top-4 left-4 right-4 z-20 flex items-center justify-between gap-2">
+        <div className="urban-pill rounded-full px-3.5 py-1.5 flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[#208B64] animate-pulse" />
+          <span className="font-display font-bold text-xs">
+            Christmas Winter Street &bull; {roomCode}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="game-hud-pill rounded-2xl px-3 py-1.5 font-mono text-xs font-bold inline-flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-[#1FAF73]" /> {state.lobbyCount}
+          <div className="urban-pill rounded-full px-3 py-1.5 font-mono text-xs font-bold inline-flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5 text-[#E8B84B]" /> {state.lobbyCount}
           </div>
           <AudioControlPill />
         </div>
       </div>
 
-      {/* Bottom Floating Play Buttons */}
-      <div className="fixed inset-x-0 bottom-5 z-20 px-4 flex flex-col items-center gap-2.5">
-        <p className="game-hud-pill rounded-full px-4 py-1 text-xs font-display font-bold text-[#2D241E]">
-          Waiting for host to start the 20-minute mystery!
+      <div className="fixed inset-x-0 bottom-6 z-20 px-4 flex flex-col items-center gap-2.5">
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#FAF3E8] drop-shadow">
+          Mingle IRL while players arrive &bull; {state.lobbyCount} connected
         </p>
 
         <div className="flex items-center gap-2.5 w-full max-w-sm">
           <button
             type="button"
             onClick={() => setScannerOpen(true)}
-            className="game-btn px-4 py-3.5 rounded-2xl bg-[#FFFCF4] text-[#2D241E] text-sm inline-flex items-center gap-1.5"
+            className="urban-pill px-4 py-3.5 rounded-2xl text-xs font-display font-bold uppercase inline-flex items-center gap-1.5"
           >
-            <QrCode className="w-5 h-5 text-[#F04E5E]" /> My QR
+            <QrCode className="w-4 h-4 text-[#E8B84B]" /> My QR
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={handleLaunch}
-            className="game-btn flex-1 py-3.5 rounded-2xl bg-[#52C44D] text-white text-lg uppercase inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            className="urban-cta flex-1 py-3.5 rounded-2xl bg-[#E0534A] text-white text-sm uppercase inline-flex items-center justify-center gap-2"
           >
-            <Play className="w-5 h-5 fill-white" /> {busy ? 'Matching...' : 'START HUNT!'}
+            <Play className="w-4 h-4 fill-white" /> {busy ? 'Matching...' : 'Launch City Game'}
           </button>
         </div>
       </div>
@@ -140,7 +137,7 @@ export const WaitingLobbyPage: React.FC = () => {
         onClose={() => setScannerOpen(false)}
         myQrPayload={`PAIR-AFFAIR:${roomCode}:${state.playerId || 'guest'}:${state.myPin}`}
         myPin={state.myPin}
-        title="Harbor QR Station"
+        title="Venue QR Pass"
         onSubmitCode={(val) => {
           setScannerOpen(false);
           navigate(`/handshake/EDGE-${val.slice(-4)}`);

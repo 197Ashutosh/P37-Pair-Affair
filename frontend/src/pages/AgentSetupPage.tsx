@@ -466,7 +466,7 @@ export const AgentSetupPage: React.FC = () => {
             >
               {step === 2 ? (
                 <>
-                  <Sparkles className="w-4 h-4" /> {submitting ? 'Entering...' : 'Enter Island World!'}
+                  <Sparkles className="w-4 h-4" /> {submitting ? 'Entering...' : 'Enter City!'}
                 </>
               ) : (
                 <>

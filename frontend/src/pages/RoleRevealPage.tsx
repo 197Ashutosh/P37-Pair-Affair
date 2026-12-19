@@ -55,7 +55,7 @@ export const RoleRevealPage: React.FC = () => {
             }`}
           >
             {isImpostor ? <Theater className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
-            {isImpostor ? 'Hidden Saboteur' : 'Island Field Agent'}
+            {isImpostor ? 'Hidden Saboteur' : 'City Field Agent'}
           </span>
 
           <AvatarPreview3D
@@ -75,8 +75,8 @@ export const RoleRevealPage: React.FC = () => {
 
           <p className="text-sm font-semibold text-[#593822] max-w-xs leading-snug">
             {isImpostor
-              ? 'Blend right into the festival, bluff with AI whispers, plant fake clues & survive the 20s vote!'
-              : 'Explore the 6 islands, collect Clue Scrolls, meet your match IRL & unmask the Impostors!'}
+              ? 'Blend right into the city, bluff with AI whispers, plant fake clues & survive the 20s vote!'
+              : 'Explore all 6 city districts, gather clues, meet your match IRL & unmask the Impostors!'}
           </p>
 
           <div className="w-full space-y-1.5 pt-1">
@@ -91,7 +91,7 @@ export const RoleRevealPage: React.FC = () => {
               />
             </div>
             <p className="text-[11px] font-mono font-bold text-[#7A4B2A]">
-              Dropping into Island World in {secondsLeft}s...
+              Entering the City in {secondsLeft}s...
             </p>
           </div>
 
@@ -102,7 +102,7 @@ export const RoleRevealPage: React.FC = () => {
               isImpostor ? 'bg-[#F04E5E] text-white' : 'bg-[#52C44D] text-white'
             }`}
           >
-            Jump Into Island World <ArrowRight className="w-5 h-5" />
+            Enter the City <ArrowRight className="w-5 h-5" />
           </button>
         </motion.div>
 

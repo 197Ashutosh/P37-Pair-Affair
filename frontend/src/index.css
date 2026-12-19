@@ -14,108 +14,146 @@ body,
   padding: 0;
   width: 100%;
   height: 100%;
-  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
-  color: #2d241e;
-  background-color: #5ec8d8;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: #262c34;
+  color: #faf3e8;
   overflow-x: hidden;
   overscroll-behavior: none;
 }
 
-/* Playful sunlit storybook game panels — warm buttercream & wood, zero neon/glassmorphism */
-.game-panel {
-  background: #fffcf4;
-  border: 3px solid #593822;
-  box-shadow: 0 5px 0 rgba(89, 56, 34, 0.28), 0 12px 28px rgba(45, 36, 30, 0.18);
+/* Sleek mature urban HUD overlays — thin warm borders, crisp legibility, zero toy bloat */
+.urban-pill {
+  background: rgba(29, 27, 25, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(250, 243, 232, 0.22);
+  color: #faf3e8;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
-.game-panel-warm {
-  background: #fff3d4;
-  border: 3px solid #593822;
-  box-shadow: 0 5px 0 rgba(89, 56, 34, 0.28), 0 12px 28px rgba(45, 36, 30, 0.18);
+.urban-sheet {
+  background: rgba(250, 243, 232, 0.96);
+  color: #231d1a;
+  border: 1px solid rgba(35, 29, 26, 0.16);
+  box-shadow: 0 22px 54px rgba(15, 12, 10, 0.34);
 }
 
-.game-hud-pill {
-  background: rgba(255, 252, 244, 0.94);
-  border: 2.5px solid #593822;
-  box-shadow: 0 3px 0 rgba(89, 56, 34, 0.25), 0 6px 14px rgba(45, 36, 30, 0.15);
+.urban-cta {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  transition: transform 120ms ease, filter 140ms ease, box-shadow 140ms ease;
+  box-shadow: 0 10px 24px rgba(20, 14, 10, 0.28);
 }
 
-.game-btn {
-  border: 2.5px solid #4a2c18;
-  box-shadow: 0 4px 0 #4a2c18;
-  transition: transform 90ms ease, box-shadow 90ms ease, filter 120ms ease;
-  font-family: 'Fredoka', system-ui, sans-serif;
-  font-weight: 700;
-}
-
-.game-btn:hover:not(:disabled) {
-  filter: brightness(1.04);
+.urban-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 #4a2c18;
 }
 
-.game-btn:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #4a2c18;
+.urban-cta:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
 }
 
-.game-title-stroke {
-  font-family: 'Fredoka', system-ui, sans-serif;
-  font-weight: 700;
-  -webkit-text-stroke: 6px #4a2c18;
-  paint-order: stroke fill;
-  text-shadow: 0 6px 0 rgba(74, 44, 24, 0.35), 0 12px 28px rgba(45, 36, 30, 0.28);
+.urban-title {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-shadow: 0 6px 28px rgba(18, 12, 10, 0.55), 0 2px 6px rgba(18, 12, 10, 0.45);
 }
 
-.game-title-stroke-sm {
-  font-family: 'Fredoka', system-ui, sans-serif;
-  font-weight: 700;
-  -webkit-text-stroke: 3.5px #4a2c18;
-  paint-order: stroke fill;
-  text-shadow: 0 3px 0 rgba(74, 44, 24, 0.3);
-}
-
-.game-input {
-  background: #fff9ec;
-  border: 2.5px solid #8a5b38;
-  color: #2d241e;
-  font-weight: 700;
+.urban-input {
+  background: #ffffff;
+  border: 1.5px solid #cbbca5;
+  color: #231d1a;
+  font-weight: 600;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.game-input::placeholder {
-  color: #9e8268;
+.urban-input::placeholder {
+  color: #8f806f;
+}
+
+.urban-input:focus {
+  outline: none;
+  border-color: #ee7b30;
+  box-shadow: 0 0 0 3px rgba(238, 123, 48, 0.2);
+}
+
+/* Compatibility aliases for existing game overlays */
+.game-panel {
+  background: rgba(250, 243, 232, 0.96);
+  color: #231d1a;
+  border: 1px solid rgba(35, 29, 26, 0.14);
+  box-shadow: 0 20px 48px rgba(15, 12, 10, 0.3);
+}
+
+.game-panel-warm {
+  background: #f8eed9;
+  color: #231d1a;
+  border: 1px solid rgba(110, 34, 51, 0.18);
+  box-shadow: 0 16px 40px rgba(15, 12, 10, 0.24);
+}
+
+.game-hud-pill {
+  background: rgba(28, 25, 23, 0.8);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(250, 243, 232, 0.22);
+  color: #faf3e8;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.game-btn {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  transition: transform 110ms ease, filter 120ms ease;
+  box-shadow: 0 6px 16px rgba(18, 12, 10, 0.24);
+}
+
+.game-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.game-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.game-input {
+  background: #ffffff;
+  border: 1.5px solid #cbbca5;
+  color: #231d1a;
   font-weight: 600;
 }
 
 .game-input:focus {
   outline: none;
-  border-color: #ff6b5a;
-  box-shadow: 0 0 0 3px rgba(255, 107, 90, 0.22);
+  border-color: #e0534a;
+  box-shadow: 0 0 0 3px rgba(224, 83, 74, 0.18);
 }
 
-/* Sealed clue parchment stripe */
+.game-title-stroke {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-shadow: 0 8px 30px rgba(15, 10, 8, 0.62), 0 2px 6px rgba(15, 10, 8, 0.5);
+}
+
 .clue-sealed-stripe {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(255, 154, 60, 0.25),
-    rgba(255, 154, 60, 0.25) 8px,
-    rgba(255, 232, 184, 0.85) 8px,
-    rgba(255, 232, 184, 0.85) 16px
+    rgba(224, 83, 74, 0.18),
+    rgba(224, 83, 74, 0.18) 8px,
+    rgba(241, 230, 210, 0.9) 8px,
+    rgba(241, 230, 210, 0.9) 16px
   );
-}
-
-@keyframes sirenWobble {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-1.2deg); }
-  75% { transform: rotate(1.2deg); }
 }
 
 @keyframes jamShake {
   0%, 100% { transform: translate(0, 0); }
-  25% { transform: translate(-4px, 2px); }
-  50% { transform: translate(4px, -2px); }
-  75% { transform: translate(-3px, -1px); }
+  25% { transform: translate(-3px, 1px); }
+  50% { transform: translate(3px, -1px); }
+  75% { transform: translate(-2px, -1px); }
 }
 
 @keyframes healFlash {
@@ -123,35 +161,12 @@ body,
   100% { opacity: 0; }
 }
 
-.animate-jam-shake {
-  animation: jamShake 0.4s ease-in-out infinite;
-}
+.animate-jam-shake { animation: jamShake 0.4s ease-in-out infinite; }
+.animate-heal-flash { animation: healFlash 0.9s ease-out forwards; }
 
-.animate-siren-pulse {
-  animation: sirenWobble 0.8s ease-in-out infinite;
-}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-.animate-heal-flash {
-  animation: healFlash 0.9s ease-out forwards;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.game-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.game-scroll::-webkit-scrollbar-track {
-  background: rgba(122, 75, 42, 0.12);
-  border-radius: 9999px;
-}
-.game-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 154, 60, 0.65);
-  border-radius: 9999px;
-}
+.game-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.game-scroll::-webkit-scrollbar-track { background: rgba(35, 29, 26, 0.08); border-radius: 9999px; }
+.game-scroll::-webkit-scrollbar-thumb { background: rgba(238, 123, 48, 0.55); border-radius: 9999px; }

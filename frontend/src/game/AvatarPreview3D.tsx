@@ -10,10 +10,10 @@ interface AvatarPreview3DProps {
   anim?: 'idle' | 'wave' | 'dance' | 'celebrate';
 }
 
-/** Lightweight spinning 3D Mini-Me Avatar preview for the Character Creator during /join/:code. */
+/** Smooth rotating 3D Gen-Z character preview for /join/:code & Role Reveal. */
 export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   config,
-  size = 140,
+  size = 152,
   isImpostor = false,
   anim = 'wave',
 }) => {
@@ -35,12 +35,12 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 30);
-    camera.position.set(0, 1.45, 4.1);
-    camera.lookAt(0, 1.05, 0);
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 30);
+    camera.position.set(0, 1.55, 4.6);
+    camera.lookAt(0, 1.18, 0);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xffe0a0, 1.3));
-    const dir = new THREE.DirectionalLight(0xfff5dc, 1.3);
+    scene.add(new THREE.HemisphereLight(0xfff2dc, 0x5c534a, 1.25));
+    const dir = new THREE.DirectionalLight(0xffebd0, 1.45);
     dir.position.set(3, 6, 4);
     scene.add(dir);
 
@@ -48,10 +48,10 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     scene.add(avatar.root);
 
     const ped = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.92, 1.05, 0.22, 18),
-      new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.6 })
+      new THREE.CylinderGeometry(0.86, 0.96, 0.14, 24),
+      new THREE.MeshStandardMaterial({ color: 0xe8b84b, roughness: 0.5 })
     );
-    ped.position.y = -0.11;
+    ped.position.y = -0.07;
     scene.add(ped);
 
     let raf = 0;
@@ -59,7 +59,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = clock.getElapsedTime();
-      avatar.root.rotation.y = Math.sin(t * 0.85) * 0.5;
+      avatar.root.rotation.y = Math.sin(t * 0.75) * 0.48;
       avatar.updateAnimation(t, 0.016, anim, false);
       renderer.render(scene, camera);
     };
@@ -75,11 +75,5 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     };
   }, [config, size, isImpostor, anim]);
 
-  return (
-    <div
-      ref={hostRef}
-      style={{ width: size, height: size }}
-      className="shrink-0 mx-auto"
-    />
-  );
+  return <div ref={hostRef} style={{ width: size, height: size }} className="shrink-0 mx-auto" />;
 };

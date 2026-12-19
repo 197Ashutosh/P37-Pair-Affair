@@ -16,7 +16,7 @@ import { ConfettiBurst } from '../components/fx/ConfettiBurst';
 import { useToast } from '../components/ui/ToastProvider';
 import { useGame } from '../context/GameContext';
 import { ENDGAME_HEADLINES, pickRandom } from '../data/copy';
-import { IslandWorld3D } from '../game/IslandWorld3D';
+import { CityWorld3D } from '../game/CityWorld3D';
 import { api } from '../services/api';
 import { soundEngine } from '../services/soundEngine';
 import type { DeclassifiedResponse } from '../types/game';
@@ -85,12 +85,13 @@ export const DeclassifiedPage: React.FC = () => {
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-y-auto overflow-x-hidden">
-      {/* LIVE 3D GRAND REVEAL STAGE BACKGROUND */}
-      <IslandWorld3D
+      {/* LIVE 3D GRAND REVEAL PLAZA BACKGROUND */}
+      <CityWorld3D
         mode="reveal"
         themeId={state.themeId}
         myCodename={state.codename}
         myAvatar={state.avatar}
+        screenHeadline={data?.agents_won ? 'IMPOSTORS CAUGHT' : 'CASE CLOSED'}
       />
       <ConfettiBurst active={shattered} />
 
