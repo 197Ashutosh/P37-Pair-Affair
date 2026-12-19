@@ -26,8 +26,39 @@ export const FinalVotePage: React.FC = () => {
 
   const [timerSec, setTimerSec] = useState(TRIBUNAL_DURATION_SEC);
   const [selectedIds, setSelectedIds] = useState<string[]>(state.suspectedIds.slice(0, 2));
+  const [liveCandidates, setLiveCandidates] = useState(state.tribunalCandidates);
   const [submitting, setSubmitting] = useState(false);
   const autoLockedRef = useRef(false);
+
+  useEffect(() => {
+    if (state.tribunalCandidates.length > 0) {
+      setLiveCandidates(state.tribunalCandidates);
+    }
+  }, [state.tribunalCandidates]);
+
+  useEffect(() => {
+    let active = true;
+    const loadCandidates = async () => {
+      try {
+        const g = await api.getHostGraph(roomCode);
+        if (!active) return;
+        const cands = g.nodes
+          .filter((n) => n.status === 'ACTIVE' && n.id !== state.playerId)
+          .map((n) => ({
+            player_id: n.id,
+            codename: n.codename,
+            outfit_tag: n.outfit_tag,
+          }));
+        if (cands.length > 0) setLiveCandidates(cands);
+      } catch {
+        // Keep existing candidate state if offline
+      }
+    };
+    if (state.tribunalCandidates.length === 0) void loadCandidates();
+    return () => {
+      active = false;
+    };
+  }, [roomCode, state.playerId, state.tribunalCandidates.length]);
 
   const lockVote = useCallback(
     async (idsToSubmit: string[]) => {
@@ -112,7 +143,7 @@ export const FinalVotePage: React.FC = () => {
 
         <div className="flex-1 min-h-0 overflow-y-auto game-scroll pr-0.5">
           <div className="grid grid-cols-2 gap-2">
-            {state.tribunalCandidates.map((cand) => {
+            {liveCandidates.map((cand) => {
               const picked = selectedIds.includes(cand.player_id);
               return (
                 <motion.button

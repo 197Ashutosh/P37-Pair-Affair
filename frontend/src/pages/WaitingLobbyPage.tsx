@@ -171,10 +171,21 @@ export const WaitingLobbyPage: React.FC = () => {
           <button
             type="button"
             disabled={busy}
-            onClick={handleLaunch}
+            onClick={() => {
+              if (!state.joined && !state.playerId) {
+                navigate(`/join/${roomCode}`);
+                return;
+              }
+              void handleLaunch();
+            }}
             className="urban-cta flex-1 py-3.5 rounded-2xl bg-[#E0534A] text-white text-sm uppercase inline-flex items-center justify-center gap-2"
           >
-            <Play className="w-4 h-4 fill-white" /> {busy ? 'Matching...' : 'Launch City Game'}
+            <Play className="w-4 h-4 fill-white" />{' '}
+            {!state.joined && !state.playerId
+              ? 'Join Room First'
+              : busy
+              ? 'Matching...'
+              : 'Launch City Game'}
           </button>
         </div>
       </div>

@@ -155,7 +155,7 @@ export const DeclassifiedPage: React.FC = () => {
 
         {/* Mutual Match Keepsake Cards */}
         <section className="space-y-2">
-          <div className="game-hud-pill rounded-full px-3.5 py-1 inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#1FAF73]">
+          <div className="game-hud-pill rounded-full px-3.5 py-1 inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#5EEAD4]">
             <HeartHandshake className="w-4 h-4" /> Mutual Connections (Cedar Unlocked)
           </div>
 
@@ -213,14 +213,14 @@ export const DeclassifiedPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleShare()}
-            className="game-btn py-3 rounded-2xl bg-[#FFFCF4] text-xs inline-flex items-center justify-center gap-1"
+            className="game-btn py-3 rounded-2xl bg-[#FFFCF4] text-[#2D241E] border-2 border-[#4A2C18] text-xs inline-flex items-center justify-center gap-1"
           >
             <Share2 className="w-3.5 h-3.5" /> Share
           </button>
           <button
             type="button"
             onClick={() => navigate(`/join/${roomCode}`)}
-            className="game-btn py-3 rounded-2xl bg-[#FFD166] text-xs inline-flex items-center justify-center gap-1"
+            className="game-btn py-3 rounded-2xl bg-[#FFD166] text-[#2D241E] border-2 border-[#4A2C18] text-xs inline-flex items-center justify-center gap-1"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Replay
           </button>

@@ -64,10 +64,10 @@ export const FestiveShell: React.FC<FestiveShellProps> = ({
               PA
             </span>
             <div className="leading-tight truncate">
-              <span className="font-display font-bold text-sm text-[#2D241E] block truncate">
-                PAIR <span className="text-[#F04E5E]">AFFAIR</span>
+              <span className="font-display font-bold text-sm text-[#FAF3E8] block truncate">
+                PAIR <span className="text-[#FF6B6B]">AFFAIR</span>
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase text-[#7A4B2A] block truncate">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#FFD166] block truncate">
                 {state.joined ? `ROOM ${code}` : theme.label}
               </span>
             </div>
