@@ -1,149 +1,199 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Bot, Play, Radio, Users } from 'lucide-react';
-import { ChunkyButton } from '../components/fx/ChunkyButton';
-import { TiltCard3D } from '../components/fx/TiltCard3D';
-import { GingerbreadProp, SnowmanProp } from '../components/illustrations/FestiveDecor';
+import { AnimatePresence } from 'framer-motion';
+import { Play, QrCode, Radio, Sparkles, Users } from 'lucide-react';
+import { BollywoodIntro } from '../components/fx/BollywoodIntro';
+import { SocialHQMap, type HQPlayerDot } from '../components/hq/SocialHQMap';
 import { FestiveShell } from '../components/layout/FestiveShell';
+import { PersistentQRScanner } from '../components/scanner/PersistentQRScanner';
+import { useToast } from '../components/ui/ToastProvider';
 import { useGame } from '../context/GameContext';
+import { MATCHMAKING_LINES, pickRandom } from '../data/copy';
+import { getTheme } from '../data/themes';
 import { useMockMode } from '../hooks/useMockMode';
 import { api } from '../services/api';
-
-const STICKER_COLORS = [
-  'bg-sunshine-yellow text-ink',
-  'bg-sky-blue text-ink',
-  'bg-christmas-green text-white',
-  'bg-festive-red text-white',
-  'bg-white text-ink',
-];
+import { soundEngine } from '../services/soundEngine';
 
 export const WaitingLobbyPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
   const roomCode = code.toUpperCase();
   const navigate = useNavigate();
-  const { state, setRoomMeta, syncFromMock } = useGame();
+  const { state, setRoomMeta, markIntroSeen, syncFromMock } = useGame();
   const { mockMode } = useMockMode();
+  const { notify } = useToast();
+  const theme = getTheme(state.themeId);
+
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setRoomMeta(roomCode);
     syncFromMock(roomCode);
-  }, [roomCode, setRoomMeta, syncFromMock]);
+    soundEngine.startAmbient(theme.ambientMood);
+    return () => {
+      // Keep audio gentle; cleaned up on leaving game
+    };
+  }, [roomCode, setRoomMeta, syncFromMock, theme.ambientMood]);
 
-  const handleSeedBots = async () => {
-    setBusy(true);
-    try {
-      await api.seedBots(roomCode);
-      syncFromMock(roomCode);
-    } finally {
-      setBusy(false);
+  // Real connected players displayed as expressive mini-me avatars inside the 2.5D HQ
+  const hqPlayers: HQPlayerDot[] = useMemo(() => {
+    const names = state.lobbyCodenames.length ? state.lobbyCodenames : [state.codename];
+    return names.map((name, idx) => ({
+      id: name === state.codename ? state.playerId || 'player_you' : `peer_${idx}_${name}`,
+      codename: name,
+      outfit_tag: name === state.codename ? state.outfitTag : '',
+      isMe: name === state.codename,
+      status: 'ACTIVE',
+    }));
+  }, [state.lobbyCodenames, state.codename, state.playerId, state.outfitTag]);
+
+  // Animated tentative matchmaking links between connected avatars
+  const liveEdges = useMemo(() => {
+    const pairs: Array<{ source: string; target: string; status: 'ASSIGNED' }> = [];
+    for (let i = 0; i + 1 < hqPlayers.length; i += 2) {
+      pairs.push({ source: hqPlayers[i].id, target: hqPlayers[i + 1].id, status: 'ASSIGNED' });
     }
-  };
+    return pairs;
+  }, [hqPlayers]);
 
-  const handleLaunchNow = async () => {
+  const handleLaunchGame = async () => {
+    soundEngine.unlock();
     setBusy(true);
     try {
-      await api.launchMission(roomCode);
+      await api.launchMission(roomCode, 1);
+      soundEngine.playMatch();
+      notify(pickRandom(MATCHMAKING_LINES[state.eventCategory]), {
+        subtext: 'Roles assigned! Brace for your reveal.',
+        tone: 'match',
+        durationMs: 6500,
+      });
       navigate(`/briefing/${roomCode}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Need at least 2 real players to launch.', {
+        tone: 'error',
+        persistent: true,
+      });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <FestiveShell scene="lobby" showNav={false}>
-      <div className="space-y-4 pt-2">
-        {/* Live Party Count Hero */}
-        <TiltCard3D maxTilt={5}>
-          <div className="bg-white poster-outline-lg rounded-[28px] p-5 text-center relative overflow-hidden">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-christmas-green text-white border-2 border-ink text-xs font-mono font-bold mb-3">
-              <Radio className="w-3.5 h-3.5 animate-pulse" />
-              LOBBY LIVE • {state.eventTheme}
-            </div>
+    <>
+      <AnimatePresence>
+        {state.introPending && (
+          <BollywoodIntro
+            codename={state.codename}
+            eventLabel={state.eventSubLabel || state.eventTheme}
+            theme={theme}
+            onComplete={() => {
+              markIntroSeen();
+              notify(pickRandom(MATCHMAKING_LINES[state.eventCategory]), {
+                subtext: 'Waiting HQ live — keep your QR ready!',
+                tone: 'match',
+                durationMs: 6500,
+              });
+            }}
+          />
+        )}
+      </AnimatePresence>
 
-            {/* Festive Radar Ring */}
-            <div className="relative mx-auto my-2 w-40 h-40 flex items-center justify-center">
-              <motion.div
-                animate={{ scale: [1, 1.22, 1], opacity: [0.55, 0.15, 0.55] }}
-                transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-                className="absolute inset-0 rounded-full bg-sky-blue/40 border-2 border-ink"
-              />
-              <motion.div
-                animate={{ scale: [1, 1.12, 1] }}
-                transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                className="relative w-28 h-28 rounded-full bg-sunshine-yellow border-[3px] border-ink shadow-poster flex flex-col items-center justify-center"
-              >
-                <Users className="w-6 h-6 mb-0.5" />
-                <span className="font-display font-extrabold text-3xl leading-none">
-                  {state.lobbyCount}
-                </span>
-                <span className="text-[10px] font-mono font-bold uppercase mt-0.5">AGENTS</span>
-              </motion.div>
-            </div>
-
-            <h1 className="font-display font-extrabold text-2xl mt-2">
-              {state.lobbyCount} Agents Connected
-            </h1>
-            <p className="text-xs sm:text-sm font-medium text-ink/75 mt-1">
-              Grab cocoa &amp; mingle! Waiting for the Host to launch the 3-Head AI Matchmaker.
-            </p>
-          </div>
-        </TiltCard3D>
-
-        {/* Floating Party Guest Codenames Board */}
-        <section className="bg-cream-deep poster-outline rounded-[24px] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display font-extrabold text-sm uppercase tracking-wide">
-              Guests in the Room
-            </h2>
-            <span className="text-xs font-mono font-bold text-deep-burgundy">
-              You: {state.codename}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {state.lobbyCodenames.map((name, idx) => (
-              <motion.span
-                key={`${name}-${idx}`}
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: Math.min(idx * 0.03, 0.4) }}
-                className={`px-3 py-1.5 rounded-full border-2 border-ink shadow-poster-sm font-display font-extrabold text-xs ${
-                  STICKER_COLORS[idx % STICKER_COLORS.length]
-                } ${idx % 3 === 0 ? '-rotate-1' : idx % 3 === 1 ? 'rotate-1' : ''}`}
-              >
-                {name === state.codename ? `★ ${name} (You)` : name}
-              </motion.span>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t-2 border-ink/10">
-            <div className="flex items-center gap-2">
-              <GingerbreadProp size={38} />
-              <SnowmanProp size={40} />
-              <span className="text-xs font-semibold text-ink/75">
-                Tap party mascots while you wait!
+      <FestiveShell scene="lobby" showNav={false}>
+        <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
+          {/* Status Strip */}
+          <div
+            className="rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0"
+            style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
+          >
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: theme.success }}>
+                <Radio className="w-3 h-3 animate-pulse" /> {theme.label}
               </span>
+              <h1 className="font-display font-bold text-base truncate" style={{ color: theme.ink }}>
+                {state.lobbyCount} Real {state.lobbyCount === 1 ? 'Agent' : 'Agents'} in HQ
+              </h1>
+            </div>
+            <div
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl font-mono text-xs font-bold shrink-0"
+              style={{ backgroundColor: `${theme.primary}20`, color: theme.primary }}
+            >
+              <Users className="w-3.5 h-3.5" /> {state.lobbyCount}
             </div>
           </div>
-        </section>
 
-        {/* Quick Demo / Host Controls */}
-        <section className="bg-white poster-outline rounded-[24px] p-4 space-y-2.5">
-          <p className="text-xs font-mono font-bold uppercase text-deep-burgundy">
-            {mockMode ? 'Mock Mode Party Controls' : 'Party Shortcuts'}
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <ChunkyButton type="button" variant="blue" size="md" onClick={handleSeedBots} disabled={busy}>
-              <Bot className="w-4 h-4" /> Seed 18 Party Bots
-            </ChunkyButton>
-            <ChunkyButton type="button" variant="red" size="md" onClick={handleLaunchNow} disabled={busy}>
-              <Play className="w-4 h-4" /> Launch Role Reveal
-            </ChunkyButton>
+          {/* 2.5D Isometric Social HQ with Living Mini-Me Avatars & Animated Connections */}
+          <div className="flex-1 min-h-0 flex flex-col justify-center">
+            <SocialHQMap
+              players={hqPlayers}
+              edges={liveEdges}
+              theme={theme}
+              onSelectZone={(zone) => {
+                soundEngine.playTap();
+                if (zone === 'portal' || zone === 'scanner') setScannerOpen(true);
+                else if (zone === 'clues') notify('Clue Board unlocks once the hunt begins!', { tone: 'clue' });
+                else if (zone === 'lounge') notify('Warm up by the bonfire while AI pairs the room.', { tone: 'info' });
+                else notify('The reveal stage activates after the 20s final vote.', { tone: 'info' });
+              }}
+              onSelectPlayer={(p) => {
+                soundEngine.playTap();
+                notify(p.isMe ? `That's you — Agent ${p.codename}!` : `${p.codename} is exploring HQ.`, {
+                  subtext: p.outfit_tag || 'Role sealed until launch.',
+                  tone: 'info',
+                });
+              }}
+            />
           </div>
-        </section>
-      </div>
-    </FestiveShell>
+
+          {/* Persistent Scanner + Real-Player Launch Controls */}
+          <div
+            className="rounded-2xl p-3 space-y-2 shrink-0"
+            style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
+          >
+            <div className="flex items-center justify-between text-[10px] font-mono" style={{ color: theme.inkMuted }}>
+              <span className="inline-flex items-center gap-1">
+                <Sparkles className="w-3 h-3" style={{ color: theme.accent }} />
+                {mockMode ? 'Mock Mode Preview' : 'Live Production • Real Players Only'}
+              </span>
+              <span className="uppercase">PIN {state.myPin}</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  setScannerOpen(true);
+                }}
+                className="py-2.5 rounded-xl bg-white/10 border border-white/20 hover:border-[#F4A261]/60 font-display font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                style={{ color: theme.ink }}
+              >
+                <QrCode className="w-4 h-4 text-[#F4A261]" /> Scanner / My QR
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleLaunchGame}
+                className="py-2.5 rounded-xl font-display font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                style={{ backgroundColor: theme.secondary, color: '#0E1726' }}
+              >
+                <Play className="w-4 h-4" /> {busy ? 'Matching...' : 'Launch Hunt'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </FestiveShell>
+
+      <PersistentQRScanner
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        myQrPayload={`PAIR-AFFAIR:${roomCode}:${state.playerId || 'guest'}:${state.myPin}`}
+        myPin={state.myPin}
+        title="HQ Scanning Station"
+        onSubmitCode={(val) => {
+          setScannerOpen(false);
+          navigate(`/handshake/EDGE-${val.slice(-4)}`);
+        }}
+      />
+    </>
   );
 };

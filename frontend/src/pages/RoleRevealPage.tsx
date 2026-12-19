@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Shield, Theater } from 'lucide-react';
-import { ChunkyButton } from '../components/fx/ChunkyButton';
+import { AgentAvatar } from '../components/avatar/AgentAvatar';
 import { ConfettiBurst } from '../components/fx/ConfettiBurst';
-import { TiltCard3D } from '../components/fx/TiltCard3D';
-import { ShootingStarSticker } from '../components/illustrations/FestiveDecor';
+import { SpyArtifact3D } from '../components/fx/SpyArtifact3D';
 import { FestiveShell } from '../components/layout/FestiveShell';
 import { useGame } from '../context/GameContext';
+import { getTheme } from '../data/themes';
 import { useMockMode } from '../hooks/useMockMode';
+import { soundEngine } from '../services/soundEngine';
 
 export const RoleRevealPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
@@ -16,122 +17,134 @@ export const RoleRevealPage: React.FC = () => {
   const navigate = useNavigate();
   const { state, setDemoRole } = useGame();
   const { mockMode } = useMockMode();
+  const theme = getTheme(state.themeId);
   const [secondsLeft, setSecondsLeft] = useState(5);
 
   const isImpostor = state.role === 'IMPOSTOR';
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer);
-          navigate(`/mission/${roomCode}`);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    soundEngine.unlock();
+    if (isImpostor) soundEngine.playImpostorReveal();
+    else soundEngine.playAgentReveal();
+  }, [isImpostor]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [navigate, roomCode]);
+  }, []);
+
+  useEffect(() => {
+    if (secondsLeft === 0) {
+      navigate(`/mission/${roomCode}`);
+    }
+  }, [secondsLeft, navigate, roomCode]);
 
   return (
-    <FestiveShell scene="hall" showNav={false}>
-      <ConfettiBurst active={true} />
+    <FestiveShell scene="mission" moodOverride={isImpostor ? 'impostor' : 'agent'} showNav={false}>
+      <ConfettiBurst active={!isImpostor} />
 
-      <div className="pt-4 space-y-4">
+      <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
         <motion.div
-          initial={{ scale: 0.88, opacity: 0, rotate: -2 }}
+          key={state.role}
+          initial={{ scale: 0.9, opacity: 0, rotate: isImpostor ? -2 : 1 }}
           animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+          transition={{ type: 'spring', stiffness: 240, damping: 20 }}
+          className="flex-1 min-h-0 rounded-[28px] p-5 flex flex-col items-center justify-between text-center relative overflow-hidden"
+          style={{
+            background: isImpostor
+              ? 'linear-gradient(160deg, #2D0C17 0%, #15070D 100%)'
+              : `linear-gradient(160deg, ${theme.surface} 0%, #102030 100%)`,
+            border: `1.5px solid ${isImpostor ? '#E63956' : theme.primary}`,
+            boxShadow: isImpostor
+              ? '0 22px 50px rgba(230,57,86,0.28)'
+              : `0 22px 50px ${theme.primary}26`,
+          }}
         >
-          <TiltCard3D maxTilt={6}>
-            <div
-              className={`relative poster-outline-lg rounded-[30px] p-6 sm:p-8 text-center overflow-hidden ${
-                isImpostor ? 'bg-festive-red text-white' : 'bg-sky-blue text-ink'
-              }`}
-            >
-              <ShootingStarSticker className="absolute -top-3 -right-4 w-20" />
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
+            style={{
+              backgroundColor: isImpostor ? 'rgba(230,57,86,0.22)' : `${theme.primary}22`,
+              color: isImpostor ? '#FFD6DF' : theme.primary,
+            }}
+          >
+            {isImpostor ? <Theater className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
+            {isImpostor ? 'Classified Saboteur' : 'Verified Field Operative'}
+          </span>
 
-              {/* Role Emblem */}
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                className={`mx-auto mb-4 w-24 h-24 rounded-3xl border-[3px] border-ink shadow-poster flex items-center justify-center ${
-                  isImpostor ? 'bg-sunshine-yellow text-ink' : 'bg-white text-ink'
-                }`}
-              >
-                {isImpostor ? <Theater className="w-12 h-12 text-festive-red" /> : <Shield className="w-12 h-12 text-christmas-green" />}
-              </motion.div>
-
-              <span className="inline-block px-3.5 py-1 rounded-full bg-white text-ink border-2 border-ink font-mono font-bold text-xs shadow-poster-sm mb-3">
-                {isImpostor ? 'OUTLIER-TO-IMPOSTOR SELECTED' : 'BLOSSOM GRAPH MATCHED'}
-              </span>
-
-              <h1 className="font-display font-extrabold text-3xl sm:text-4xl leading-tight">
-                {isImpostor ? 'CRIMSON MASK: HIDDEN IMPOSTOR' : 'FIELD AGENT'}
-              </h1>
-
-              <p
-                className={`mt-3 text-sm sm:text-base font-semibold max-w-md mx-auto ${
-                  isImpostor ? 'text-cream' : 'text-ink/85'
-                }`}
-              >
-                {isImpostor
-                  ? 'You are a Hidden Impostor — bluff everyone, roam QR handshakes, plant poison clues, and survive!'
-                  : 'You are a Field Agent — track down your AI-matched partner IRL, crack 60s puzzles, and unmask the Impostors!'}
-              </p>
-
-              {/* 5-second Auto-advance bar */}
-              <div className="mt-6 space-y-2">
-                <div className="w-full h-3.5 bg-white border-2 border-ink rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: '100%' }}
-                    animate={{ width: '0%' }}
-                    transition={{ duration: 5, ease: 'linear' }}
-                    className={`h-full ${isImpostor ? 'bg-sunshine-yellow' : 'bg-christmas-green'}`}
-                  />
-                </div>
-                <p className="text-xs font-mono font-bold">
-                  Deploying to Active Hunt in {secondsLeft}s...
-                </p>
-              </div>
-
-              <div className="mt-5">
-                <ChunkyButton
-                  type="button"
-                  variant="yellow"
-                  size="lg"
-                  className="w-full"
-                  onClick={() => navigate(`/mission/${roomCode}`)}
-                >
-                  Enter Active Hunt Now <ArrowRight className="w-5 h-5" />
-                </ChunkyButton>
-              </div>
+          {/* 3D Mask + Mini-Me Avatar Duel */}
+          <div className="relative flex items-center justify-center my-1">
+            <SpyArtifact3D variant={isImpostor ? 'impostor' : 'agent'} size={156} />
+            <div className="absolute -bottom-1 -right-2">
+              <AgentAvatar config={state.avatar} size={52} isImpostor={isImpostor} mood={isImpostor ? 'impostor' : 'happy'} />
             </div>
-          </TiltCard3D>
+          </div>
+
+          <div className="space-y-2 max-w-xs">
+            <h1
+              className="font-display font-extrabold text-3xl sm:text-4xl leading-tight tracking-tight"
+              style={{ color: isImpostor ? '#FF4D6D' : theme.ink }}
+            >
+              {isImpostor ? 'YOU ARE THE HIDDEN IMPOSTOR' : 'YOU ARE A FIELD AGENT'}
+            </h1>
+            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: isImpostor ? '#FFD6DF' : theme.inkMuted }}>
+              {isImpostor
+                ? 'Blend in, read your AI bluff whispers, plant fake clues during handshakes, and survive the 20s final vote!'
+                : 'Follow your secret cipher, meet your AI match IRL, solve challenges together, and unmask the Hidden Impostor!'}
+            </p>
+          </div>
+
+          <div className="w-full space-y-2.5 pt-2">
+            <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+              <motion.div
+                key={`pbar-${state.role}`}
+                initial={{ width: '100%' }}
+                animate={{ width: '0%' }}
+                transition={{ duration: 5, ease: 'linear' }}
+                style={{ backgroundColor: isImpostor ? '#E63956' : theme.primary }}
+                className="h-full"
+              />
+            </div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em]" style={{ color: theme.inkMuted }}>
+              Entering HQ in {secondsLeft}s
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate(`/mission/${roomCode}`)}
+              className="w-full py-3 rounded-xl font-display font-bold text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2"
+              style={{
+                backgroundColor: isImpostor ? '#E63956' : theme.primary,
+                color: isImpostor ? '#FFFFFF' : '#0E1726',
+              }}
+            >
+              Enter Gameplay Now <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </motion.div>
 
         {mockMode && (
-          <div className="bg-white poster-outline rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-mono font-bold text-deep-burgundy">Mock Role Preview:</span>
-            <div className="flex gap-2">
-              <ChunkyButton
+          <div className="rounded-2xl bg-black/35 border border-white/15 px-3 py-2 flex items-center justify-between text-[11px] font-mono">
+            <span style={{ color: theme.inkMuted }}>Mock Role Preview</span>
+            <div className="flex gap-1.5">
+              <button
                 type="button"
-                size="sm"
-                variant={state.role === 'AGENT' ? 'blue' : 'white'}
                 onClick={() => setDemoRole('AGENT')}
+                className={`px-2.5 py-1 rounded-lg font-bold ${
+                  !isImpostor ? 'bg-[#4CC9D6] text-[#0E1726]' : 'bg-white/10 text-white/70'
+                }`}
               >
-                Field Agent
-              </ChunkyButton>
-              <ChunkyButton
+                Agent
+              </button>
+              <button
                 type="button"
-                size="sm"
-                variant={state.role === 'IMPOSTOR' ? 'red' : 'white'}
                 onClick={() => setDemoRole('IMPOSTOR')}
+                className={`px-2.5 py-1 rounded-lg font-bold ${
+                  isImpostor ? 'bg-[#E63956] text-white' : 'bg-white/10 text-white/70'
+                }`}
               >
-                Hidden Impostor
-              </ChunkyButton>
+                Impostor
+              </button>
             </div>
           </div>
         )}

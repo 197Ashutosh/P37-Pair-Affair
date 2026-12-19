@@ -11,7 +11,7 @@ interface TiltCard3DProps {
 export const TiltCard3D: React.FC<TiltCard3DProps> = ({
   children,
   className = '',
-  maxTilt = 7,
+  maxTilt = 6,
   liftOnHover = true,
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -27,8 +27,8 @@ export const TiltCard3D: React.FC<TiltCard3DProps> = ({
   const x = useMotionValue(0);
   const y = useMotionValue(0);
 
-  const springX = useSpring(x, { stiffness: 260, damping: 22 });
-  const springY = useSpring(y, { stiffness: 260, damping: 22 });
+  const springX = useSpring(x, { stiffness: 260, damping: 24 });
+  const springY = useSpring(y, { stiffness: 260, damping: 24 });
 
   const rotateX = useTransform(springY, [-0.5, 0.5], [maxTilt, -maxTilt]);
   const rotateY = useTransform(springX, [-0.5, 0.5], [-maxTilt, maxTilt]);
@@ -59,12 +59,12 @@ export const TiltCard3D: React.FC<TiltCard3DProps> = ({
           ? {
               rotateX,
               rotateY,
-              transformPerspective: 950,
+              transformPerspective: 1000,
               transformStyle: 'preserve-3d',
             }
           : undefined
       }
-      whileHover={interactive && liftOnHover ? { y: -4 } : undefined}
+      whileHover={interactive && liftOnHover ? { y: -2 } : undefined}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
       className={className}
     >

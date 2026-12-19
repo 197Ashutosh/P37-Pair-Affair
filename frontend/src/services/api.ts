@@ -35,6 +35,14 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export interface AuthorityAuthResponse {
+  authenticated: boolean;
+  authority_name: string;
+  token: string;
+  mode: 'server' | 'demo-preview';
+  message?: string;
+}
+
 export const api = {
   async health(): Promise<{ status: string }> {
     if (isMockModeEnabled()) return { status: 'ok' };
@@ -57,17 +65,17 @@ export const api = {
     });
   },
 
+  /** Isolated mock-only fixture helper. Live production uses real human players only. */
   async seedBots(code: string): Promise<unknown> {
     if (isMockModeEnabled()) return mockStore.seedBots(code);
-    return requestJson(`/rooms/${encodeURIComponent(code)}/seed-bots`, {
-      method: 'POST',
-    });
+    throw new Error('Seed bots is disabled in live production mode. Only real players may join.');
   },
 
-  async launchMission(code: string): Promise<unknown> {
+  async launchMission(code: string, roundNum = 1): Promise<unknown> {
     if (isMockModeEnabled()) return mockStore.launchMission(code);
     return requestJson(`/rooms/${encodeURIComponent(code)}/launch`, {
       method: 'POST',
+      body: JSON.stringify({ round_num: roundNum }),
     });
   },
 
@@ -94,8 +102,9 @@ export const api = {
     });
   },
 
+  /** Also serves as backend revocation trigger (marks player DROPPED and triggers Auto-Heal). */
   async dropPlayer(code: string, playerId?: string): Promise<unknown> {
-    if (isMockModeEnabled()) return mockStore.dropPlayer(code);
+    if (isMockModeEnabled()) return mockStore.dropPlayer(code, playerId);
     return requestJson(`/rooms/${encodeURIComponent(code)}/drop-player`, {
       method: 'POST',
       body: JSON.stringify(playerId ? { player_id: playerId } : {}),
@@ -127,5 +136,56 @@ export const api = {
   async getHostGraph(code: string): Promise<HostGraphResponse> {
     if (isMockModeEnabled()) return mockStore.getHostGraph(code);
     return requestJson<HostGraphResponse>(`/rooms/${encodeURIComponent(code)}/host-graph`);
+  },
+
+  /**
+   * Server-side Authority Authentication.
+   * Security guarantee: The authority access code is NEVER embedded or verified inside frontend code.
+   * Live backend must implement POST /authority/login returning { authenticated, authority_name, token }.
+   */
+  async authorityLogin(authorityName: string, accessCode: string, roomCode: string): Promise<AuthorityAuthResponse> {
+    if (isMockModeEnabled()) {
+      if (!accessCode.trim() || accessCode.trim().length < 4) {
+        throw new Error('Enter your server-issued authority access code.');
+      }
+      return {
+        authenticated: true,
+        authority_name: authorityName.trim() || 'Room Authority',
+        token: `mock-auth-${roomCode}-${Date.now()}`,
+        mode: 'demo-preview',
+        message: 'Mock Mode preview active — live code verification requires backend POST /authority/login.',
+      };
+    }
+
+    try {
+      const res = await requestJson<{ authenticated: boolean; authority_name?: string; token?: string; message?: string }>(
+        '/authority/login',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            authority_name: authorityName.trim(),
+            access_code: accessCode.trim(),
+            room_code: roomCode.toUpperCase(),
+          }),
+        }
+      );
+      if (!res.authenticated || !res.token) {
+        throw new Error(res.message || 'Authority access code rejected by server.');
+      }
+      return {
+        authenticated: true,
+        authority_name: res.authority_name || authorityName.trim() || 'Authority',
+        token: res.token,
+        mode: 'server',
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Authority verification unavailable.';
+      if (msg.includes('404')) {
+        throw new Error(
+          'Backend endpoint POST /authority/login is not deployed yet. Add server-side authority code validation on FastAPI before enabling live authority logins.'
+        );
+      }
+      throw new Error(msg);
+    }
   },
 };

@@ -736,12 +736,15 @@ export const mockStore = {
     return { active: true, duration_sec: 60 };
   },
 
-  dropPlayer(code: string): { heal_ms: number; dropped: string[] } {
+  dropPlayer(code: string, targetPlayerId?: string): { heal_ms: number; dropped: string[] } {
     const { rooms, room } = ensureRoom(code);
     ensureTwentyOnePlayers(room);
 
     const activeBots = room.players.filter((p) => p.id !== room.my_player_id && p.status === 'ACTIVE');
-    const toDrop = activeBots.slice(0, 2);
+    const explicit = targetPlayerId
+      ? room.players.filter((p) => p.id === targetPlayerId && p.status === 'ACTIVE')
+      : [];
+    const toDrop = explicit.length > 0 ? explicit : activeBots.slice(0, 2);
     toDrop.forEach((p) => {
       p.status = 'DROPPED';
     });
@@ -805,13 +808,13 @@ export const mockStore = {
     const { rooms, room } = ensureRoom(code);
     ensureTwentyOnePlayers(room);
     room.status = 'VOTE';
-    room.logs.unshift(`[TRIBUNAL] Final Vote opened! 60s countdown active across all party phones.`);
+    room.logs.unshift(`[TRIBUNAL] Final Vote opened! 20s countdown active across all party phones.`);
     saveRooms(rooms);
 
     emitWs(room.room_code, {
       type: 'TRIBUNAL_START',
       payload: {
-        timer_sec: 60,
+        timer_sec: 20,
         candidates: room.players
           .filter((p) => p.status === 'ACTIVE' && p.id !== room.my_player_id)
           .slice(0, 12)

@@ -1,29 +1,42 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ExternalLink, HeartHandshake, RotateCcw, Sparkles, Theater, Trophy } from 'lucide-react';
-import { ChunkyButton } from '../components/fx/ChunkyButton';
+import {
+  CheckCircle2,
+  ExternalLink,
+  HeartHandshake,
+  LogOut,
+  RotateCcw,
+  Share2,
+  Trophy,
+  XCircle,
+} from 'lucide-react';
+import { AgentAvatar, buildAvatarFromSeed } from '../components/avatar/AgentAvatar';
 import { ConfettiBurst } from '../components/fx/ConfettiBurst';
-import { TiltCard3D } from '../components/fx/TiltCard3D';
-import { DiscoBallProp, PosterDivider } from '../components/illustrations/FestiveDecor';
+import { SpyArtifact3D } from '../components/fx/SpyArtifact3D';
 import { FestiveShell } from '../components/layout/FestiveShell';
+import { useToast } from '../components/ui/ToastProvider';
+import { ENDGAME_HEADLINES, pickRandom } from '../data/copy';
 import { useGame } from '../context/GameContext';
+import { getTheme } from '../data/themes';
 import { api } from '../services/api';
+import { soundEngine } from '../services/soundEngine';
 import type { DeclassifiedResponse } from '../types/game';
 
 function buildSocialHref(handle: string): string {
   const clean = handle.trim();
   if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
   if (clean.includes('linkedin.com')) return `https://${clean.replace(/^@/, '')}`;
-  const username = clean.replace(/^@/, '');
-  return `https://instagram.com/${username}`;
+  return `https://instagram.com/${clean.replace(/^@/, '')}`;
 }
 
 export const DeclassifiedPage: React.FC = () => {
   const { code = 'WINTER' } = useParams();
   const roomCode = code.toUpperCase();
   const navigate = useNavigate();
-  const { state } = useGame();
+  const { state, resetSession } = useGame();
+  const { notify } = useToast();
+  const theme = getTheme(state.themeId);
 
   const [data, setData] = useState<DeclassifiedResponse | null>(state.declassified);
   const [shattered, setShattered] = useState(false);
@@ -32,153 +45,214 @@ export const DeclassifiedPage: React.FC = () => {
     let active = true;
     const load = async () => {
       try {
-        const res = await api.getDeclassified(roomCode, state.playerId);
+        const res = await api.getDeclassified(roomCode, state.playerId || 'player_you');
         if (active) setData(res);
       } catch {
-        // Fallback if backend not ready
+        // Keep last state
       }
     };
     void load();
-    const timer = window.setTimeout(() => setShattered(true), 550);
+    const timer = window.setTimeout(() => {
+      setShattered(true);
+      soundEngine.playCelebration();
+    }, 650);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
   }, [roomCode, state.playerId]);
 
+  const impostorIds = (data?.impostors || []).map((i) => i.player_id);
+  const guessedRight =
+    state.lastVotedIds.length > 0 && state.lastVotedIds.some((id) => impostorIds.includes(id));
+
+  const headlinePool = data?.agents_won
+    ? ENDGAME_HEADLINES[state.eventCategory].win
+    : ENDGAME_HEADLINES[state.eventCategory].lose;
+  const headline = pickRandom(headlinePool, roomCode.length);
+
+  const handleShare = async () => {
+    const text = `Just played PAIR AFFAIR (${state.eventSubLabel})! ${headline} Unlocked ${data?.my_mutual_matches.length || 0} mutual matches.`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'PAIR AFFAIR', text, url: window.location.origin });
+      } else {
+        await navigator.clipboard.writeText(text);
+        notify('Result copied — ready to drop in your story!', { tone: 'info' });
+      }
+    } catch {
+      // User cancelled share
+    }
+  };
+
   return (
-    <FestiveShell scene="finale">
+    <FestiveShell scene="finale" moodOverride="celebrate" scrollMode="page">
       <ConfettiBurst active={shattered} />
 
-      <div className="space-y-5 pt-2">
-        {/* Mask Shatter Hero Reveal */}
-        <div className="relative bg-white poster-outline-lg rounded-[30px] p-6 text-center overflow-hidden">
-          <div className="flex justify-center mb-2">
-            <DiscoBallProp size={62} />
-          </div>
-
-          {/* Animated Shattering Crimson Mask */}
-          <div className="relative h-20 flex items-center justify-center my-2">
-            <motion.div
-              animate={shattered ? { x: -46, y: -12, rotate: -26, opacity: 0.2 } : { x: 0, rotate: 0, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 180, damping: 14 }}
-              className="absolute"
-            >
-              <div className="w-14 h-14 rounded-l-full bg-festive-red border-[3px] border-ink flex items-center justify-center">
-                <Theater className="w-7 h-7 text-white" />
-              </div>
-            </motion.div>
-
-            <motion.div
-              animate={shattered ? { x: 46, y: 10, rotate: 28, opacity: 0.2 } : { x: 0, rotate: 0, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 180, damping: 14 }}
-              className="absolute"
-            >
-              <div className="w-14 h-14 rounded-r-full bg-festive-red border-[3px] border-ink flex items-center justify-center">
-                <Sparkles className="w-7 h-7 text-sunshine-yellow" />
-              </div>
-            </motion.div>
-
+      <div className="space-y-3.5 pb-6">
+        {/* Grand Movie Finale Reveal Card */}
+        <section
+          className="rounded-[28px] p-5 text-center relative overflow-hidden"
+          style={{
+            background: `linear-gradient(160deg, ${theme.surface} 0%, #24131E 100%)`,
+            border: `1.5px solid ${theme.accent}`,
+          }}
+        >
+          <div className="flex flex-col items-center">
+            <SpyArtifact3D variant="shatter" shattered={shattered} size={148} />
             {shattered && (
-              <motion.div
-                initial={{ scale: 0.5, opacity: 0 }}
+              <motion.span
+                initial={{ scale: 0.7, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                className="relative z-10 px-4 py-2 rounded-2xl bg-sunshine-yellow border-[2.5px] border-ink shadow-poster font-display font-extrabold text-sm sm:text-base flex items-center gap-2"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.18em]"
+                style={{ backgroundColor: theme.accent, color: '#0E1726' }}
               >
-                <Trophy className="w-5 h-5 text-festive-red" />
-                {data?.agents_won ? 'IMPOSTORS UNMASKED!' : 'IMPOSTORS ESCAPED!'}
-              </motion.div>
+                <Trophy className="w-3.5 h-3.5" />
+                {data?.agents_won ? 'Impostors Unmasked!' : 'Impostors Escaped!'}
+              </motion.span>
             )}
           </div>
 
-          <h1 className="poster-title text-festive-red text-3xl sm:text-4xl mt-1">
-            DECLASSIFIED!
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#FFF8EB] mt-3 leading-tight">
+            {headline}
           </h1>
 
-          {/* Real Impostors List */}
+          {/* Suspicion Verdict */}
+          {state.lastVotedIds.length > 0 && (
+            <div
+              className={`mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-bold ${
+                guessedRight
+                  ? 'bg-[#34D399]/20 text-[#A7F3D0] border border-[#34D399]/50'
+                  : 'bg-[#E63956]/20 text-[#FFD6DF] border border-[#E63956]/50'
+              }`}
+            >
+              {guessedRight ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+              {guessedRight ? 'Your Vote Caught an Impostor!' : 'You Were Fooled This Time'}
+            </div>
+          )}
+
+          {/* Unmasked Impostors */}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {(data?.impostors || []).map((imp) => (
-              <span
+              <div
                 key={imp.player_id}
-                className="px-3.5 py-1.5 rounded-2xl bg-festive-red text-white border-2 border-ink shadow-poster-sm text-xs font-display font-extrabold"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#36111D] border border-[#E63956]/60"
               >
-                🎭 {imp.codename} ({imp.outfit_tag})
-              </span>
+                <AgentAvatar config={buildAvatarFromSeed(imp.codename, imp.outfit_tag)} size={32} isImpostor />
+                <div className="text-left">
+                  <p className="font-display font-bold text-xs text-white leading-none">{imp.codename}</p>
+                  <p className="text-[9px] font-mono text-[#FFB3C1]">{imp.outfit_tag}</p>
+                </div>
+              </div>
             ))}
           </div>
-        </div>
 
-        <PosterDivider label="MUTUAL KEEP SIGNAL MATCHES" />
+          {/* Personal Stats Strip */}
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-black/30 p-2">
+              <p className="font-mono font-extrabold text-lg text-[#4CC9D6]">{state.handshakesCompleted}</p>
+              <p className="text-[9px] font-mono uppercase text-[#C5BBA8]">Handshakes</p>
+            </div>
+            <div className="rounded-xl bg-black/30 p-2">
+              <p className="font-mono font-extrabold text-lg text-[#F4A261]">{state.clues.length}</p>
+              <p className="text-[9px] font-mono uppercase text-[#C5BBA8]">Clues</p>
+            </div>
+            <div className="rounded-xl bg-black/30 p-2">
+              <p className="font-mono font-extrabold text-lg text-[#34D399]">{data?.my_mutual_matches.length || 0}</p>
+              <p className="text-[9px] font-mono uppercase text-[#C5BBA8]">Mutual</p>
+            </div>
+          </div>
+        </section>
 
-        {/* Swipeable / Interactive Mutual Match Keepsake Cards */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-bold px-1">
-            <span className="flex items-center gap-1.5 text-christmas-green font-display font-extrabold text-sm">
-              <HeartHandshake className="w-4 h-4" /> AWS Cedar Unlocked Socials
+        {/* Mutual Keep Signal Match Cards (AWS Cedar Authorized Only) */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-[#34D399]">
+              <HeartHandshake className="w-4 h-4" /> Mutual Connections Unlocked
             </span>
-            <span className="font-mono text-deep-burgundy">
-              {data?.my_mutual_matches.length || 0} MUTUAL PAIRS
-            </span>
+            <span className="font-mono text-[10px] text-[#C5BBA8]">AWS Cedar Verified</span>
           </div>
 
           {(data?.my_mutual_matches || []).length === 0 ? (
-            <div className="bg-white poster-outline rounded-2xl p-5 text-center text-sm font-semibold">
-              No mutual Keep Signal pairs unlocked yet—complete a handshake puzzle first!
+            <div className="rounded-2xl p-4 text-center text-xs font-mono text-[#C5BBA8]" style={{ backgroundColor: theme.surface }}>
+              No mutual Keep Signal matches unlocked yet — complete a handshake next round!
             </div>
           ) : (
-            <div className="flex gap-3.5 overflow-x-auto pb-3 snap-x snap-mandatory no-scrollbar">
+            <div className="flex gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
               {data!.my_mutual_matches.map((match) => (
-                <div key={match.player_id} className="min-w-[85%] sm:min-w-[74%] snap-center">
-                  <TiltCard3D maxTilt={6}>
-                    <article className="bg-christmas-green text-white poster-outline-lg rounded-[26px] p-5 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-white text-ink border-2 border-ink font-mono font-bold text-[11px] mb-1">
-                            {match.codename}
-                          </span>
-                          <h2 className="font-display font-extrabold text-2xl leading-tight">
-                            {match.real_name}
-                          </h2>
-                          <p className="text-xs font-medium text-cream/90">{match.outfit_tag}</p>
-                        </div>
-
-                        <div className="px-3 py-2 rounded-2xl bg-sunshine-yellow text-ink border-2 border-ink shadow-poster-sm text-center shrink-0">
-                          <span className="font-display font-extrabold text-xl leading-none block">
-                            {match.synergy_pct}%
-                          </span>
-                          <span className="text-[10px] font-mono font-bold">SYNERGY</span>
-                        </div>
+                <article
+                  key={match.player_id}
+                  className="min-w-[85%] snap-center rounded-3xl p-4 space-y-3"
+                  style={{
+                    backgroundColor: '#152623',
+                    border: '1px solid rgba(52,211,153,0.45)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AgentAvatar config={buildAvatarFromSeed(match.codename, match.outfit_tag)} size={50} mood="celebrate" highlight />
+                      <div className="min-w-0">
+                        <span className="text-[9px] font-mono uppercase text-[#4CC9D6] font-bold block">
+                          {match.codename}
+                        </span>
+                        <h2 className="font-display font-bold text-lg text-white leading-tight truncate">
+                          {match.real_name}
+                        </h2>
+                        <p className="text-[10px] font-mono text-[#C5BBA8] truncate">{match.outfit_tag}</p>
                       </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-xl bg-[#E9C46A]/20 border border-[#E9C46A]/55 text-[#FDE68A] font-mono font-bold text-sm shrink-0">
+                      {match.synergy_pct}%
+                    </span>
+                  </div>
 
-                      {match.shared_vibe && (
-                        <p className="text-xs font-semibold bg-ink/20 border border-white/30 rounded-xl px-3 py-2">
-                          ✨ {match.shared_vibe}
-                        </p>
-                      )}
+                  {match.shared_vibe && (
+                    <p className="text-[11px] text-[#E6FAF4] bg-black/30 rounded-xl px-3 py-2">
+                      {match.shared_vibe}
+                    </p>
+                  )}
 
-                      <a
-                        href={buildSocialHref(match.social_handle)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white text-ink border-2 border-ink shadow-poster-sm font-display font-extrabold text-sm hover:bg-sunshine-yellow transition-colors"
-                      >
-                        {match.social_handle} <ExternalLink className="w-4 h-4" />
-                      </a>
-                    </article>
-                  </TiltCard3D>
-                </div>
+                  <a
+                    href={buildSocialHref(match.social_handle)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-2.5 rounded-xl bg-[#34D399] text-[#0E1726] font-display font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                  >
+                    {match.social_handle} <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </article>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-          <ChunkyButton variant="yellow" onClick={() => navigate(`/host/${roomCode}`)}>
-            View Host War-Room
-          </ChunkyButton>
-          <ChunkyButton variant="white" onClick={() => navigate('/')}>
-            <RotateCcw className="w-4 h-4" /> Play Another Party
-          </ChunkyButton>
+        {/* Share / Replay / Leave */}
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="py-2.5 rounded-xl bg-white/10 border border-white/15 font-display font-bold text-xs inline-flex items-center justify-center gap-1"
+          >
+            <Share2 className="w-3.5 h-3.5" /> Share
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(`/join/${roomCode}`)}
+            className="py-2.5 rounded-xl font-display font-bold text-xs inline-flex items-center justify-center gap-1"
+            style={{ backgroundColor: theme.secondary, color: '#0E1726' }}
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Replay
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              resetSession();
+              navigate('/');
+            }}
+            className="py-2.5 rounded-xl bg-[#36111D] border border-[#E63956]/50 text-[#FFD6DF] font-display font-bold text-xs inline-flex items-center justify-center gap-1"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Leave
+          </button>
         </div>
       </div>
     </FestiveShell>
