@@ -320,9 +320,13 @@ def _db_mark_dropped(room_code: str, player_id: str) -> dict[str, Any]:
         room_state["players"][player_id]["status"] = "DROPPED"
     if not _force_local_store():
         try:
-            return db_dynamo.mark_player_dropped(room_code, player_id)
+            return _to_plain(db_dynamo.mark_player_dropped(room_code, player_id))
         except NotImplementedError:
             pass
+        except Exception as err:
+            if "ConditionalCheckFailedException" in str(err):
+                return room_state["players"].get(player_id, {"player_id": player_id, "status": "DROPPED"})
+            raise
     return room_state["players"].get(player_id, {"player_id": player_id, "status": "DROPPED"})
 
 
@@ -607,9 +611,10 @@ def join_room_route(code: str, body: JoinRoomBody) -> dict[str, Any]:
 def seed_bots_route(code: str) -> dict[str, Any]:
 
     bots = _get_demo_bots()
-    for bot in bots:
+    for idx, bot in enumerate(bots, start=1):
         record = {
             **bot,
+            "player_id": str(bot.get("player_id") or f"BOT-{idx:02d}"),
             "room_code": code,
             "role": "AGENT",
             "status": "ACTIVE",
