@@ -4,6 +4,13 @@
 
 Built for **WeMakeDevs × AWS Winter Hacks 2026**. PAIR AFFAIR eliminates cold-approach social awkwardness at winter college fests, mixers, and hackathons by wrapping a **3-Head AI Matchmaker + Graph Solver + AWS Strands Spy Narration** inside a live 20-minute multiplayer social-deduction game paired with the **PAIR AFFAIR 2.0 Urban 3D City RPG** companion world.
 
+## Live Deployment (`ap-south-1`)
+- **Frontend (AWS Amplify Hosting):** https://main.d3ker6uwfmtz54.amplifyapp.com
+- **Backend REST API (API Gateway + Lambda):** https://6b2p49rdai.execute-api.ap-south-1.amazonaws.com
+- **WebSocket API (API Gateway + Lambda):** `wss://g9sq6g7mqc.execute-api.ap-south-1.amazonaws.com/prod`
+- **Health Check:** https://6b2p49rdai.execute-api.ap-south-1.amazonaws.com/health
+- **Runtime Mode:** `OFFLINE_FALLBACK=true` (zero Bedrock calls), `LOCAL_IN_MEMORY=false` (persisted to 5 Amazon DynamoDB tables in `ap-south-1`), NumPy-accelerated `comp_model.npz` inference.
+
 ---
 
 ## System Architecture
