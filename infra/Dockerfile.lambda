@@ -1,0 +1,11 @@
+FROM public.ecr.aws/lambda/python:3.12
+
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && \
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.2.0"
+
+COPY backend ${LAMBDA_TASK_ROOT}/backend
+COPY ml_engine ${LAMBDA_TASK_ROOT}/ml_engine
+COPY cedar_policies ${LAMBDA_TASK_ROOT}/cedar_policies
+
+CMD ["backend.main.handler"]
