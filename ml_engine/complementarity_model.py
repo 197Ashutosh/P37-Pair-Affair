@@ -1,14 +1,21 @@
 from __future__ import annotations
 
+import math
 import random
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch
-import torch.nn as nn
+
+try:
+    import torch
+    import torch.nn as nn
+except ImportError:
+    torch = None
+    nn = None
 
 MODEL_PATH = Path(__file__).resolve().parent / "comp_model.pt"
+NPZ_MODEL_PATH = Path(__file__).resolve().parent / "comp_model.npz"
 
 
 SKILL_VOCAB: tuple[str, ...] = (
@@ -123,34 +130,34 @@ NUM_INTENTS = len(INTENT_VOCAB)
 FEATURE_DIM = NUM_SKILLS * 2 + NUM_INTENTS
 
 
-class ComplementarityNet(nn.Module):
+if nn is not None:
+    class ComplementarityNet(nn.Module):
+        def __init__(self, input_dim: int = FEATURE_DIM, hidden_dim: int = 48) -> None:
+            super().__init__()
+            self.encoder = nn.Sequential(
+                nn.Linear(input_dim, hidden_dim),
+                nn.GELU(),
+                nn.Linear(hidden_dim, 24),
+                nn.GELU(),
+            )
+            self.bilinear = nn.Bilinear(24, 24, 16)
+            self.head = nn.Sequential(
+                nn.Linear(24 + 24 + 16, 32),
+                nn.GELU(),
+                nn.Linear(32, 1),
+                nn.Sigmoid(),
+            )
 
-
-    def __init__(self, input_dim: int = FEATURE_DIM, hidden_dim: int = 48) -> None:
-        super().__init__()
-        self.encoder = nn.Sequential(
-            nn.Linear(input_dim, hidden_dim),
-            nn.GELU(),
-            nn.Linear(hidden_dim, 24),
-            nn.GELU(),
-        )
-        self.bilinear = nn.Bilinear(24, 24, 16)
-        self.head = nn.Sequential(
-            nn.Linear(24 + 24 + 16, 32),
-            nn.GELU(),
-            nn.Linear(32, 1),
-            nn.Sigmoid(),
-        )
-
-    def forward(self, x1: torch.Tensor, x2: torch.Tensor) -> torch.Tensor:
-
-        h1 = self.encoder(x1)
-        h2 = self.encoder(x2)
-        bi = 0.5 * (self.bilinear(h1, h2) + self.bilinear(h2, h1))
-        sym_sum = h1 + h2
-        sym_diff = torch.abs(h1 - h2)
-        combined = torch.cat([sym_sum, sym_diff, bi], dim=-1)
-        return self.head(combined).squeeze(-1)
+        def forward(self, x1: torch.Tensor, x2: torch.Tensor) -> torch.Tensor:
+            h1 = self.encoder(x1)
+            h2 = self.encoder(x2)
+            bi = 0.5 * (self.bilinear(h1, h2) + self.bilinear(h2, h1))
+            sym_sum = h1 + h2
+            sym_diff = torch.abs(h1 - h2)
+            combined = torch.cat([sym_sum, sym_diff, bi], dim=-1)
+            return self.head(combined).squeeze(-1)
+else:
+    ComplementarityNet = Any
 
 
 def _encode_skills(skills: list[str] | tuple[str, ...] | None) -> np.ndarray:
@@ -302,9 +309,48 @@ def train_and_save_model(
 
 
 _CACHED_MODEL: ComplementarityNet | None = None
+_CACHED_NPZ: dict[str, np.ndarray] | None = None
+
+
+def _gelu_np(x: np.ndarray) -> np.ndarray:
+    return 0.5 * x * (1.0 + np.vectorize(math.erf)(x / math.sqrt(2.0))).astype(np.float32)
+
+
+def _sigmoid_np(x: np.ndarray) -> np.ndarray:
+    return (1.0 / (1.0 + np.exp(-np.clip(x, -40.0, 40.0)))).astype(np.float32)
+
+
+def _load_npz_weights(npz_path: Path = NPZ_MODEL_PATH) -> dict[str, np.ndarray]:
+    global _CACHED_NPZ
+    if _CACHED_NPZ is None:
+        with np.load(npz_path) as data:
+            _CACHED_NPZ = {k: data[k].astype(np.float32) for k in data.files}
+    return _CACHED_NPZ
+
+
+def _numpy_forward(x1: np.ndarray, x2: np.ndarray, npz_path: Path = NPZ_MODEL_PATH) -> np.ndarray:
+    w = _load_npz_weights(npz_path)
+
+    def _encode(x: np.ndarray) -> np.ndarray:
+        h = _gelu_np(x @ w["encoder.0.weight"].T + w["encoder.0.bias"])
+        return _gelu_np(h @ w["encoder.2.weight"].T + w["encoder.2.bias"])
+
+    h1 = _encode(x1)
+    h2 = _encode(x2)
+    bw = w["bilinear.weight"]
+    bb = w["bilinear.bias"]
+    bi12 = np.einsum("bi,oij,bj->bo", h1, bw, h2) + bb
+    bi21 = np.einsum("bi,oij,bj->bo", h2, bw, h1) + bb
+    bi = 0.5 * (bi12 + bi21)
+    combined = np.concatenate([h1 + h2, np.abs(h1 - h2), bi], axis=-1)
+    out = _gelu_np(combined @ w["head.0.weight"].T + w["head.0.bias"])
+    out = _sigmoid_np(out @ w["head.2.weight"].T + w["head.2.bias"])
+    return out.squeeze(-1).astype(np.float32)
 
 
 def load_complementarity_model(model_path: Path = MODEL_PATH) -> ComplementarityNet:
+    if torch is None:
+        raise RuntimeError("PyTorch is not installed; use numpy inference via comp_model.npz")
 
     global _CACHED_MODEL
     if _CACHED_MODEL is not None:
@@ -322,27 +368,33 @@ def load_complementarity_model(model_path: Path = MODEL_PATH) -> Complementarity
 
 
 def score_complementarity(p1: dict[str, Any], p2: dict[str, Any]) -> float:
+    f1_np = encode_player_features(p1)[None, :]
+    f2_np = encode_player_features(p2)[None, :]
+    if torch is None:
+        return float(np.clip(_numpy_forward(f1_np, f2_np)[0], 0.0, 1.0))
 
     model = load_complementarity_model()
-    f1 = torch.from_numpy(encode_player_features(p1)).unsqueeze(0)
-    f2 = torch.from_numpy(encode_player_features(p2)).unsqueeze(0)
+    f1 = torch.from_numpy(f1_np)
+    f2 = torch.from_numpy(f2_np)
     with torch.inference_mode():
         score = float(model(f1, f2).item())
     return float(np.clip(score, 0.0, 1.0))
 
 
 def compute_complementarity_matrix(players: list[dict[str, Any]]) -> np.ndarray:
-
     n = len(players)
     if n < 2:
         return np.zeros((n, n), dtype=np.float32)
 
-    model = load_complementarity_model()
-    feats = torch.from_numpy(np.vstack([encode_player_features(p) for p in players]))
-
+    feats_np = np.vstack([encode_player_features(p) for p in players])
     idx_i, idx_j = np.triu_indices(n, k=1)
-    with torch.inference_mode():
-        scores = model(feats[idx_i], feats[idx_j]).cpu().numpy().astype(np.float32)
+    if torch is None:
+        scores = _numpy_forward(feats_np[idx_i], feats_np[idx_j])
+    else:
+        model = load_complementarity_model()
+        feats = torch.from_numpy(feats_np)
+        with torch.inference_mode():
+            scores = model(feats[idx_i], feats[idx_j]).cpu().numpy().astype(np.float32)
 
     matrix = np.zeros((n, n), dtype=np.float32)
     matrix[idx_i, idx_j] = scores

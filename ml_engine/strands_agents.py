@@ -8,7 +8,11 @@ import random
 import re
 from typing import Any
 
-from strands import tool
+try:
+    from strands import tool
+except ImportError:
+    def tool(fn):
+        return fn
 
 logger = logging.getLogger(__name__)
 
